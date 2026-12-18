@@ -12,11 +12,17 @@ See the [balance report](BALANCE.en.md) for numbers and simulations. The next se
 
 Higher health and mood are both good. Stress equals 100 minus mood. Health affects walking speed and how early you notice danger. Stress affects the picture and the size of the green zone when plunging. Mood and the day of the lease shape lighting, vignetting, how quickly Auntie turns, sound cues and some chat messages. Practice and attention help.
 
-Most days give you three slots. Walking, checking the map and chat, shopping, paying for toilet duty and letting go of the thermostat in time are free. The bedtime preview explains tonight's costs. Unused slots offset fatigue. After night 30, you can move out or risk ten more nights. Night 40 has its own epilogue.
+Auntie greets you with keys and iced watermelon. The first evening ends facing your bedroom window. Ask about AC and get her answer. If it's already running, you ask to leave it on. Press E or click to advance, Esc to skip.
+
+You get home at 16:00 or 18:00 after covering a shift. Each real second advances two game minutes. Walking, waiting, reaching for the thermostat and aiming the plunger use real time. Maps, chat, menus, the fridge puzzle and story scenes pause the clock. Long chores skip the minutes shown. Sleep early for relief or settle automatically at midnight. Move out on night 30 or risk ten more nights for a separate ending.
+
+A living room sunburst clock, a longcase clock upstairs and a basement digital clock all read lease time. At home, Auntie changes activities on the hour between cooking, sweeping and yoga. She may go out all evening or run a one-hour errand at 18:00 or 20:00. Listen for her footsteps, spoon, broom or clothing in space. A clink or sudden pause can precede a glance. The score moves to a darker variation as tension rises. Press Q for a roommate to walk over and ask about recycling while you start the AC.
 
 ## Three floors, five starting rooms
 
-Each floor measures 16 × 14 scene units. Floors are 3.4 units apart, connected by walkable stairs. Each of the five bedrooms has one tenant. Pick a key or draw one at random. It determines where you sleep and where you resume a save. The bathrooms share one duty roster. The AC that cools upstairs can keep the basement tenant awake.
+Each floor measures 19 × 16 scene units. Floors are 3.4 units apart, connected by walkable stairs. Each of the five bedrooms has one tenant. Pick a key or draw one at random. It determines where you sleep and where you resume a save. The bathrooms share one duty roster. The AC that cools upstairs can keep the basement tenant awake.
+
+Press E to slide your door or knock at a neighbor’s. On days 3–6, an above-ground roommate announces a fan delivery. Knock there to spend one favor per night for a one- or two-night stay, once per lease. Sleep from your bed or the host’s mat. Overnight costs use the host room temperature and shared fan. Flooding back home persists. Volunteering to drain B01 grants access until you finish and step outside.
 
 | Location | First afternoon | Night | Night with AC |
 | --- | --- | --- | --- |
@@ -26,16 +32,16 @@ Each floor measures 16 × 14 scene units. Floors are 3.4 units apart, connected 
 
 Upstairs runs 6°F above the main floor on sunny days and 3°F above it at night or in the rain. The table shows starting temperatures before clipping curtains or opening windows.
 
-In B01, you hear the central blower firsthand. Upstairs tries to turn on the AC after your first action on day one and has a 64% chance on later days. Go turn it off, buy earplugs or spend a favor to arrange quiet in advance. Leaving it on overnight costs 3 health and 9 mood from cold and noise alone. Earplugs cut the mood cost to 3.
+In B01, you hear the central blower firsthand. Upstairs tries to turn on the AC at 17:00 on day one, with a 64% chance one hour after you get home on later days. Go turn it off, buy earplugs or spend a favor to arrange quiet in advance. Leaving it on overnight costs 3 health and 9 mood from cold and noise alone. Earplugs cut the mood cost to 3.
 
-If you live above ground, B01 may complain anonymously or come upstairs to shut off the AC. With a dry carpet and no agreement, the chance of a shutoff is 37%, rising to 54% if you spent your last slot to turn it on. There's a separate 21% chance of a complaint. Catch him in the act or investigate the blower and B01 afterward to learn why. A favor can buy a compromise. If you try to sleep while a reaction is pending, a noise interrupts you and you can reconsider.
+If you live above ground, B01 may complain anonymously or come upstairs to shut off the AC. With a dry carpet and no agreement, the chance of a shutoff is 37%, rising to 54% from 22:00 onward. There's a separate 21% chance of a complaint. Catch him in the act or investigate the blower and B01 afterward to learn why. A favor can buy a compromise. If you try to sleep while a reaction is pending, a noise interrupts you and you can reconsider.
 
 ## The carpet after rain
 
 Showers make dry carpet damp. A storm floods it. A later shower cannot downgrade a flood. Day 2 always brings showers and day 5 a storm. From day 6, rain is random with at least one dry day between wet days.
 
-1. **Flooding** takes two people and one slot to drain. A B01 player can ask for help once for free with a 55% chance of a volunteer that day. Spend a favor for guaranteed help or cover a morning shift for one fewer slot tomorrow. Both the helper and the flood can carry over. Upstairs players earn a favor for helping. Decline and someone else steps in that night. If you promise and never show up or leave the request unanswered, other tenants take over on the second wet night if water remains.
-2. **Dampness** lasts until you run the AC through another paid action or overnight. A desk fan, open window or broom alone won't dry it. B01 won't shut off the AC while the carpet is wet.
+1. **Flooding** takes two people and 90 minutes to drain. A B01 player can ask for help once for free with a 55% chance of a volunteer that day. Spend a favor for guaranteed help or cover a morning shift and get home two hours later tomorrow. Both the helper and the flood can carry over. Upstairs players earn a favor for helping. Decline and someone else steps in that night. If you promise and never show up or leave the request unanswered, other tenants take over on the second wet night if water remains.
+2. **Dampness** lasts until you run the AC for a total of 45 minutes or overnight. A desk fan, open window or broom alone won't dry it. B01 won't shut off the AC while the carpet is wet.
 3. **Sleep** suffers from mildew only for B01. The first damp night costs 3 health and 7 mood. Each further night adds 1 and 2, up to three increases. Flooding adds another 1 and 2. AC overnight prevents the dampness penalty after drainage, though cold and noise still count. These are game balance values.
 
 ## Favors and money
@@ -60,7 +66,7 @@ These proposals are outside the playable rules and simulations.
 
 ### A life of your own
 
-Each morning, show the weather, what people in the house are doing and one personal plan. Call the three slots morning, evening and bedtime. Advance time on confirmed actions and preview important appointments a day ahead. Let players sleep whenever they like.
+Use chat to announce upcoming plans. Give invitations a meeting time so players can check the clock on their way through the house.
 
 Offer two or three small plans a week. Call home, watch a game with a roommate or bake a birthday cake. A photo, ticket stub or leftover slice stays in the room. Missing a plan means missing that moment, with no extra penalty. Give the player a reason to save time for themselves.
 
@@ -108,22 +114,22 @@ Use schedules, object placement and messages. Express favors as promises people 
 
 - **Early-shift roommate.** Needs the outside parking spot but always gets home first. You collected his laundry. Now he offers to pick up ice on the way home.
 - **Roommate who cooks.** Shares meals and takes over the fridge. Wash a pot for a hot dinner. The extractor fan masks the switch and your warning cue.
-- **Uncle.** Lends everything and remembers where nothing is. Help clear boxes in the garage for one slot and uncover a floor fan everyone can share.
+- **Uncle.** Lends everything and remembers where nothing is. Help clear boxes in the garage for an hour and uncover a floor fan everyone can share.
 - **Auntie.** Worries about rain and the electric bill. She might remind you to close the car window or agree to an hour of AC during a heatwave. Give players a reason to keep reading her messages.
 
 Start with three replies. “I'll do it” creates a promise. “Could I do something else?” opens a trade. “Can't today” lets them ask elsewhere. Declining is free. Breaking a promise affects future help. Keep reminders on the phone.
 
 ### Paper playtest · Interview tomorrow, shirt still dirty
 
-Thursday morning. A video call home tonight, an interview tomorrow and toilet duty today. A roommate has dry clothes in the dryer and another load of light colors waiting. It's 86°F with a breeze forecast tonight. You have $10, a fan and three slots. Hang your shirt in your room and it'll dry by morning.
+Thursday afternoon. A video call home tonight, an interview tomorrow and toilet duty today. A roommate has dry clothes in the dryer and another load of light colors waiting. It's 86°F with a breeze forecast tonight. You have $10, a fan and eight hours until midnight. Hang your shirt in your room and it'll dry by morning.
 
-| Plan | Morning | Evening | Bedtime | What sticks |
+| Plan | Afternoon | Evening | Bedtime | What sticks |
 | --- | --- | --- | --- | --- |
 | Buy time | Pay $10 and wash the shirt | Turn on AC | Call home | Dry shirt, empty wallet |
 | Save money | Wash the shirt | Do toilet duty | Window, fan and video call | Keep $10. The neighbors' music is on the call too |
 | Ask around | Collect dry clothes and trade for a shirt wash | Do toilet duty | Borrow a quiet window for the call | Keep $10. Retrieve the shirt before your roommate leaves |
 
-Collecting, handing off and agreeing on the trade take a single morning slot. After the call, a photo of the family cat appears by the bed. Take it with you on moving day.
+Collecting, handing off and agreeing on the trade all happen together that afternoon. After the call, a photo of the family cat appears by the bed. Take it with you on moving day.
 
 ### From comedy to unease
 

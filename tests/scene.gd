@@ -133,6 +133,10 @@ func run():
 	await shot("keys")
 	check(game.screen == "rooms", "select a room")
 	key(KEY_2)
+	await shot("welcome")
+	check(game.screen == "story" and game.house.routine.activity == "welcome", "warm welcome")
+	for i in 3:
+		key(KEY_E)
 	check(game.screen == "play", "title selection")
 	await physics_frame
 	await physics_frame
@@ -164,13 +168,9 @@ func run():
 		],
 		1
 	)
-	walk_route(
-		[Vector2(-5, -2.61), Vector2(-5, 4.4), Vector2(0, 4.4), Vector2(0, 6.84), Vector2(4.85, 6.84)], 1
-	)
+	walk_route([Vector2(-5, -2.61), Vector2(-5, 4.4), Vector2(0, 4.4), Vector2(0, 6.84)], 1)
 	walk_route(
 		[
-			Vector2(0, 6.84),
-			Vector2(-4.85, 6.84),
 			Vector2(0, 6.84),
 			Vector2(0, 4.4),
 			Vector2(-5, 4.4),
@@ -191,22 +191,11 @@ func run():
 		-1
 	)
 	walk_route(
-		[
-			Vector2(0, 4.45),
-			Vector2(0, 6.84),
-			Vector2(-4.85, 6.84),
-			Vector2(0, 6.84),
-			Vector2(0, 4.45),
-			Vector2(-6.75, 4.45),
-			Vector2(-6.75, -2.47)
-		],
-		0
+		[Vector2(0, 4.45), Vector2(0, 6.84), Vector2(0, 4.45), Vector2(-6.75, 4.45), Vector2(-6.75, -2.47)], 0
 	)
-	walk_route(
-		[Vector2(-2.4, -2.47), Vector2(-2.4, 1.36), Vector2(0, 1.36), Vector2(0, 6.84), Vector2(4.85, 6.84)],
-		0
-	)
+	walk_route([Vector2(-2.4, -2.47), Vector2(-2.4, 1.36), Vector2(0, 1.36), Vector2(0, 6.84)], 0)
 	game.reset_position()
+	var frozen: float = game.state.minute
 	key(KEY_TAB)
 	await shot("map")
 	var chart = game.hud.floor_map
@@ -224,10 +213,7 @@ func run():
 	key(KEY_Q)
 	key(KEY_Q)
 	await shot("map_b1")
-	check(
-		chart.level == -1 and game.floor_id() == 0 and game.state.actions == 3,
-		"preview basement without taking a turn"
-	)
+	check(chart.level == -1 and game.floor_id() == 0 and game.state.minute == frozen, "map pauses the clock")
 	key(KEY_Q)
 	check(chart.level == -1, "map stops at basement")
 	var plan = game.house.plan
@@ -262,17 +248,23 @@ func run():
 	await shot("ac")
 	mouse(true)
 	mouse(false)
-	check(game.state.actions == 3 and game.aim_at_art, "pretend")
+	check(not game.state.ac and game.aim_at_art, "pretend")
 	game.reset_position()
 	game.show_screen("ac")
 	game.watching = true
 	game.reach(true)
-	check(game.state.caught == 1 and game.state.actions == 2, "caught")
+	check(game.state.caught == 1 and not game.state.ac, "caught")
 	game.show_screen("ac")
 	key(KEY_Q)
+	game._process(1.42)
+	check(
+		game.screen == "cover" and game.house.people.visitor >= 0 and game.state.favors == 1, "animated cover"
+	)
+	await shot("cover")
+	game._process(1.35)
 	game.state.reaction = 0
 	game.save_game()
-	check(game.state.ac and game.state.favors == 0 and game.state.actions == 1, "assist")
+	check(game.state.ac and game.state.favors == 0 and game.house.people.visitor == -1, "assist")
 	game.state.day = 5
 	game.start_game(true)
 	check(game.state.day == 1 and game.state.ac and game.state.favors == 0, "resume from disk")
@@ -286,7 +278,7 @@ func run():
 	await process_frame
 	await process_frame
 	check(Lang.english != english, "pause menu switches language")
-	check(game.house.plaques[0].text == Lang.t("你的房间"), "door plaque updates in place")
+	check(game.house.plaques[0].get_child(1).text == "101", "subtle door number")
 	key(KEY_2 if english else KEY_1)
 	key(KEY_ESCAPE)
 	check(game.screen == "pause" and Lang.english == english, "return to pause in selected language")
@@ -306,10 +298,10 @@ func run():
 		"wc": Vector3(2.55, 0, 2.99),
 		"wc2": Vector3(2.55, 3.4, 2.99),
 		"drive": Vector3(0, 0, 8.42),
-		"meal": Vector3(-0.88, 0, -1.01),
+		"meal": Vector3(-0.88, 0, -3.01),
 		"clean": Vector3(1.5, 0, 0.41),
-		"unit": Vector3(-2.8, -3.4, -0.54),
-		"wash": Vector3(1.5, -3.4, -0.66)
+		"unit": Vector3(-2.8, -3.4, -2.54),
+		"wash": Vector3(1.5, -3.4, -2.66)
 	}
 	for id in poses:
 		await pose(poses[id], game.house.targets[id])
@@ -322,21 +314,26 @@ func run():
 	key(KEY_1)
 	await shot("plunge")
 	game.angle = 0
+	var before: float = game.state.minute
 	key(KEY_SPACE)
-	check(not game.state.chores and game.state.actions == 0, "plunge")
+	check(not game.state.chores and game.state.minute == before + game.state.duration("perfect"), "plunge")
 	game.select("sleep")
-	check(game.state.day == 2 and game.state.actions == 3, "sleep")
-	game.state.yoga = false
+	check(game.screen == "story", "first night question")
+	key(KEY_E)
+	await shot("reply")
+	key(KEY_E)
+	check(game.state.day == 2 and game.state.minute == Lease.START, "sleep")
+	game.state.aunt_home = false
 	game.show_screen("ac")
 	mouse(true)
 	game._process(2.15)
-	check(game.state.ac and game.state.actions == 2, "hold to switch on")
+	check(game.state.ac and is_equal_approx(game.state.minute, Lease.START + 4.3), "hold to switch on")
 	game.show_screen("guide")
 	await shot("guide")
 	game.state.day = 37
 	game.state.ac = false
 	game.state.calm = 24
-	game.state.yoga = true
+	game.state.aunt_home = true
 	game.commit()
 	await pose(Vector3(0.92, 0, 1.36), Vector3(1.32, 1.31, -0.71))
 	await shot("late")
@@ -381,7 +378,7 @@ func run():
 	key(KEY_E)
 	await shot("drain")
 	key(KEY_1)
-	check(game.state.carpet == 1 and game.state.actions == 2 and game.state.ac, "joint cleanup")
+	check(game.state.carpet == 1 and game.state.hour() == 17 and game.state.ac, "joint cleanup")
 	key(KEY_M)
 	await shot("map_damp")
 	key(KEY_M)
@@ -415,7 +412,7 @@ func run():
 	game.show_screen("bed")
 	await shot("overnight_storm")
 	game.state.day = 31
-	game.state.actions = 1
+	game.state.minute = 1320
 	game.state.ac = false
 	game.state.used = ["blower", "meal"]
 	game.state.stock = true
@@ -437,7 +434,100 @@ func run():
 	game.state.score = game.state.hp + game.state.calm
 	game.show_screen("ending")
 	await shot("end_ui")
+	await check_household()
 	game.queue_free()
 	await create_timer(0.55).timeout
 	print("Scene checks finished: ", failures, " failures")
 	quit(1 if failures else 0)
+
+
+func check_household():
+	game.start_game(false, 0)
+	var s = game.state
+	var h = game.house
+	var c = h.clocks
+	game._process(5.0)
+	check(s.clock_text() == "16:10" and c.displayed == 970, "natural time and basement clock")
+	for hand in c.minutes:
+		check(is_equal_approx(sin(hand.rotation.z), sin(-TAU / 6)), "analog dial")
+	await pose(Vector3(3.42, 0, -0.76), Vector3(3.46, 2.05, 1.77))
+	await shot("sunburst")
+	await pose(Vector3(-3.2, 3.4, 2.5), Vector3(-3.24, 4.82, 5.03))
+	await shot("pendulum")
+	await pose(Vector3(1.76, -3.4, -2.86), Vector3(1.76, -1.2, -5.77))
+	await shot("digital")
+	game._process(25.0)
+	check(h.routine.activity == "kitchen" and h.routine.route.is_empty() == false, "hourly activity")
+	for i in 4:
+		game._process(0.86)
+	await pose(Vector3(-1.15, 0, 4.34), Vector3(-3.18, 1.26, 2))
+	check(h.routine.prep.visible and game.sound.last_action == "kitchen", "movement and kitchen foley")
+	await shot("kitchen")
+	game._process(30.0)
+	for i in 5:
+		game._process(1.0)
+	check(h.routine.activity == "sweep", "sweeping")
+	await pose(Vector3(1.08, 0, 1.56), Vector3(3.12, 1.05, 0.34))
+	check(h.routine.broom.visible and game.sound.last_action == "sweep", "broom and foley")
+	await shot("sweep")
+	s.minute = 1439.0
+	game._process(0.55)
+	check(game.screen == "story", "automatic first night")
+	key(KEY_ESCAPE)
+	check(s.day == 2 and s.minute == Lease.START, "midnight settles once")
+	await pose(Vector3(0, 0, 6.83), h.targets.door0)
+	key(KEY_E)
+	h.people.tick_doors(1.0, game.player.position, s)
+	await physics_frame
+	check(not h.people.is_open(0), "close own door")
+	key(KEY_E)
+	check(h.people.is_open(0), "open own door")
+	await pose(Vector3(0, 0, 6.83), h.targets.door1)
+	check(game.focus == "door1", "closed door target")
+	for i in 40:
+		game.player.velocity = Vector3(3, -2.5, 0)
+		game.player.move_and_slide()
+	check(game.player.position.x < 1.7, "closed panel blocks capsule")
+	await pose(Vector3(0, 0, 6.83), h.targets.door1)
+	key(KEY_E)
+	check(game.screen == "knock" and not s.can_enter(1), "private room")
+	game._process(0.5)
+	check(h.people.residents[1].eyes[0].scale.y < 0.1, "blink preserves eye proportions")
+	await shot("knock")
+	key(KEY_ESCAPE)
+	s.day = s.fan_day()
+	game.commit()
+	var host: int = s.fan_host()
+	var y: float = Lease.LEVELS[host] * 3.4
+	await pose(Vector3(0, y, 6.83), h.targets["door%d" % host])
+	key(KEY_E)
+	game._process(0.5)
+	await shot("offer")
+	key(KEY_1)
+	check(s.guest_nights == 1 and s.can_enter(host) and h.people.is_open(host), "invited inside")
+	h.people.tick_doors(1, game.player.position, s)
+	await physics_frame
+	var side: float = -1 if host % 2 == 0 else 1
+	walk_route([Vector2(3.25 * side, 6.83)], Lease.LEVELS[host])
+	await pose(Vector3(3.25 * side, y, 6.83), h.targets.mat)
+	await shot("sleepover")
+	check(game.focus == "mat", "sleeping mat target")
+	game.select("sleep")
+	check(not s.can_enter(host) and not h.people.is_open(host) and not h.targets.has("mat"), "visit expires")
+	s.apply_weather(4)
+	game.execute("join")
+	await pose(Vector3(0, -3.4, 6.83), h.targets.door4)
+	key(KEY_E)
+	h.people.tick_doors(1, game.player.position, s)
+	await physics_frame
+	walk_route([Vector2(-3.25, 6.83)], -1)
+	game.execute("drain")
+	h.people.tick_doors(1, game.player.position, s)
+	check(h.people.is_open(4) and not s.can_enter(4), "exit after cleanup")
+	walk_route([Vector2(0, 6.83)], -1)
+	h.people.tick_doors(1, game.player.position, s)
+	check(not h.people.is_open(4), "permission ends outside")
+	s.minute = 1439.0
+	var d: int = s.day
+	game._process(2.0)
+	check(s.day == d + 1 and game.screen == "play", "normal midnight")

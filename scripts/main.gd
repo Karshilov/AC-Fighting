@@ -17,6 +17,12 @@ const NAMES := {
 	"unit": "风机",
 	"tenant": "和室友说话"
 }
+const WELCOME := [
+	["阿姨", "可算到啦！快进来，我特意给你冰了半个西瓜。"],
+	["阿姨", "叔叔和我都挺大方的。住在这儿就当自己家，有什么需要尽管开口。"],
+	["阿姨", "来，钥匙拿好。先去放行李吧，晚点儿咱们群里聊！"]
+]
+const FIRST_NIGHT := [["我", "阿姨，屋里有点闷。今晚能开一会儿空调吗？"], ["阿姨", "哎呀，开窗就好啦。外面那么大的风，免费呢。"]]
 const HOLD := 2.1
 var state := Lease.new()
 var house := House.new()
@@ -27,6 +33,10 @@ var player := CharacterBody3D.new()
 var camera := Camera3D.new()
 var screen := "title"
 var focus := ""
+var dialogue := []
+var line := 0
+var cover_time := 0.0
+var return_view := Transform3D.IDENTITY
 var time := 0.0
 var glance := 0.0
 var alert := false
@@ -139,18 +149,23 @@ func start_game(resume := false, room_id := 0):
 	else:
 		fresh.move_in(room_id)
 	state = fresh
-	reset_position()
+	start_evening()
 	time = 0
 	hint_time = 0
 	commit()
 	sound.play("start")
 
 
+func start_evening():
+	reset_position()
+	house.people.reset_doors(state)
+	house.routine.set_activity(house, state.activity(), true)
+
+
 func commit():
 	hint_time = 0
-	house.sync(state)
-	house.roommate.visible = state.reaction >= 2
-	if house.roommate.visible:
+	sync_house()
+	if state.reaction >= 2:
 		move_tenant()
 	save_game()
 	message_time = 6.0
@@ -164,6 +179,13 @@ func commit():
 
 
 func show_screen(name_: String):
+	if house.people.answering >= 0 and name_ not in ["knock", "tenant", "leak"]:
+		camera.global_transform = return_view
+		var door: int = house.people.answering
+		house.people.finish_knock(state)
+		sound.play("open" if house.people.is_open(door) else "shut")
+	if name_ == "pause":
+		save_game()
 	screen = name_
 	hint_time = 0
 	holding = false
@@ -192,6 +214,19 @@ func _input(event):
 
 
 func handle_input(event):
+	if screen in ["story", "cover"]:
+		var pressed: bool = event is InputEventKey and event.pressed and not event.echo
+		if screen == "cover":
+			if pressed and event.keycode == KEY_ESCAPE:
+				finish_cover()
+		elif pressed and event.keycode == KEY_ESCAPE:
+			next_line(true)
+		elif (
+			(pressed and event.keycode in [KEY_ENTER, KEY_SPACE, KEY_E, KEY_1])
+			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT)
+		):
+			next_line()
+		return
 	if event is InputEventMouseMotion and screen == "play":
 		aim_at_art = false
 		player.rotation.y -= event.screen_relative.x * 0.0024
@@ -274,8 +309,8 @@ func handle_input(event):
 		elif screen == "ac":
 			if k == KEY_E:
 				reach(true)
-			if k == KEY_Q:
-				execute("assist")
+			if k == KEY_Q and state.available("assist"):
+				start_cover()
 		elif screen == "plunge":
 			if k in [KEY_SPACE, KEY_E]:
 				hit()
@@ -294,7 +329,7 @@ func find_target() -> String:
 	var dir := -camera.global_basis.z
 	var best := 0.89
 	var result := ""
-	if house.roommate.visible:
+	if state.reaction >= 2:
 		house.targets.tenant = house.roommate.position + Vector3.UP * 1.36
 	else:
 		house.targets.erase("tenant")
@@ -311,7 +346,11 @@ func find_target() -> String:
 		var ray := PhysicsRayQueryParameters3D.create(origin, p, 1, [player.get_rid()])
 		var hit_info := get_world_3d().direct_space_state.intersect_ray(ray)
 		if hit_info:
-			continue
+			if (
+				not key.begins_with("door")
+				or hit_info.collider.get_parent() != house.people.doors[key.right(1).to_int()]
+			):
+				continue
 		result = key
 		best = alignment
 	return result
@@ -343,27 +382,168 @@ func _physics_process(dt):
 	focus = find_target()
 
 
+func begin_story(welcome: bool):
+	dialogue = WELCOME if welcome else FIRST_NIGHT
+	line = 0
+	return_view = camera.global_transform
+	if welcome:
+		house.routine.set_activity(house, "welcome", true)
+		house.animate(time, false, false, 0, 1.0)
+		camera.global_transform = Transform3D(Basis.IDENTITY, Vector3(0, 1.59, 9.18)).looking_at(
+			Vector3(0, 1.18, 6.89)
+		)
+		sound.play("keyring")
+	else:
+		if state.ac:
+			dialogue = [["我", "阿姨，今晚能让空调再开一会儿吗？"], FIRST_NIGHT[1]]
+		var window: Vector3 = house.targets["window%d" % state.room]
+		var eye := Vector3(window.x + 0.55, Lease.LEVELS[state.room] * House.H + 1.51, 6.63)
+		camera.global_transform = Transform3D(Basis.IDENTITY, eye).looking_at(window)
+		house.evening(22)
+		sound.play("knock")
+	show_screen("story")
+
+
+func next_line(skip := false):
+	line += 1
+	if not skip and line < dialogue.size():
+		sound.play("keyring" if line == 2 else "ok")
+		return
+	camera.global_transform = return_view
+	if house.routine.activity == "welcome":
+		house.routine.set_activity(house, state.activity(), true)
+		show_screen("play")
+		message_time = 4 if state.room == 4 else 0
+	else:
+		finish_sleep()
+
+
+func request_sleep():
+	if state.reaction in [1, 2]:
+		state.advance(Lease.WALK_TIME)
+		if state.minute < Lease.MIDNIGHT:
+			commit()
+			sound.play("look")
+			return
+	if state.day == 1:
+		begin_story(false)
+	else:
+		finish_sleep()
+
+
+func finish_sleep():
+	state.sleep_night()
+	start_evening()
+	commit()
+	if screen == "play":
+		sound.play("start")
+
+
+func start_cover():
+	cover_time = 0
+	return_view = camera.global_transform
+	show_screen("cover")
+	sound.play("knock")
+	animate_cover(0.0)
+
+
+func animate_cover(dt: float):
+	cover_time += dt
+	var kitchen := state.activity() == "kitchen"
+	house.routine.attention = house.people.cover(state, cover_time, kitchen)
+	var eye := Vector3(-1.98, 1.61, 4.68) if kitchen else Vector3(-0.08, 1.66, 3.64)
+	var subject := house.aunt.position.lerp(house.routine.attention, 0.4) + Vector3.UP * 0.65
+	var shot := Transform3D(Basis.IDENTITY, eye).looking_at(subject)
+	camera.global_transform = shot.interpolate_with(return_view, smoothstep(1.9, 2.65, cover_time))
+	house.animate(time, false, false, state.tension(), dt)
+	if cover_time >= 2.65:
+		finish_cover()
+
+
+func finish_cover():
+	camera.global_transform = return_view
+	house.routine.attention = Vector3.ZERO
+	house.people.visitor = -1
+	execute("assist")
+
+
+func reset_glance():
+	glance = 0
+	watching = false
+	alert = false
+
+
+func sync_house():
+	if house.routine.activity != state.activity():
+		if (house.routine.activity == "out" or state.activity() == "out") and floor_id() == 0:
+			sound.play("keyring")
+		reset_glance()
+	house.sync(state)
+
+
+func advance_clock(dt: float):
+	var old_hour := state.hour()
+	var old_message := state.message
+	var before := floori(state.minute / 15)
+	state.tick(dt * Lease.CLOCK_RATE)
+	house.clocks.update(state.minute)
+	if state.hour() != old_hour or state.message != old_message:
+		sync_house()
+		if state.message != old_message:
+			message_time = 6.0
+			sound.play("switch")
+	if screen == "ac" and state.ac:
+		show_screen("play")
+	if screen == "plunge" and not state.available("plunge"):
+		show_screen("play")
+		notify(Lang.t("今晚来不及疏通了，还能付值日费。"))
+	if state.minute >= Lease.MIDNIGHT:
+		request_sleep()
+	elif before != floori(state.minute / 15) or old_message != state.message:
+		save_game()
+
+
 func _process(dt):
 	hint_time -= dt
+	var live := screen in ["play", "ac", "plunge"]
+	sound.soundtrack(dt, state.tension(), live or screen in ["title", "story", "cover"], screen == "ac")
+	var routine := house.routine
+	sound.listen(
+		dt, house.aunt, "walk" if not routine.route.is_empty() else routine.activity, alert, watching, live
+	)
+	if live or house.people.answering >= 0 or screen == "cover":
+		house.people.tick_doors(dt, player.position, state)
+		if house.people.answering >= 0:
+			time += dt
+		house.people.arrange(state, time)
+	if screen == "cover":
+		time += dt
+		animate_cover(dt)
+	elif screen == "story" and routine.activity == "welcome":
+		time += dt
+		house.animate(time, false, false, 0, dt)
 	sound.hum(state.ac and screen not in ["title", "rooms", "confirm"], player.position.y, screen == "play")
 	if screen in ["title", "confirm"]:
 		time += dt
 		house.animate(time, true, false, 0, dt)
-	elif screen in ["play", "ac", "plunge"]:
+	elif live:
 		time += dt
+		advance_clock(dt)
+		if screen not in ["play", "ac", "plunge"]:
+			hud.queue_redraw()
+			return
 		message_time -= dt
-		if screen == "play" and state.reaction:
+		if state.reaction:
 			move_tenant()
 			if state.advance(dt, can_see_switch()):
-				commit()
-				sound.play("look")
-			if not state.reaction:
-				house.roommate.visible = false
+				sync_house()
+				message_time = 6.0
+				save_game()
+				sound.play("switch" if state.reaction == 3 else "look")
 		house.ambience(state, time, dt)
 		if house.drip.visible and current_room() == 4 and fmod(time * 2.4, 1.89) < dt * 2.4:
 			sound.play("drip")
-		if screen != "plunge":
-			advance_glance(dt)
+		advance_glance(dt)
 		house.animate(time, watching, alert, state.tension(), dt)
 		if screen == "plunge":
 			angle += dt * 3.2
@@ -377,7 +557,7 @@ func _process(dt):
 
 
 func advance_glance(dt: float):
-	if not state.yoga:
+	if not state.aunt_present():
 		return
 	glance += dt
 	if glance > glance_period + 1.8:
@@ -385,16 +565,11 @@ func advance_glance(dt: float):
 		glance_period = randf_range(6.3, 9.2) - state.tension() * 1.5
 		alert = false
 		watching = false
-	var close := player.position.distance_to(house.aunt.position) < 4.6
 	if not watching and glance >= glance_period:
 		watching = true
 		alert = false
-		if close:
-			sound.play("dark" if state.tension() > 0.48 else "look")
 	elif not watching and not alert and glance >= glance_period - state.warning():
 		alert = true
-		if close:
-			sound.play("rustle")
 
 
 func interact():
@@ -403,6 +578,30 @@ func interact():
 		return
 	aim_at_art = false
 	hint_time = 0
+	if focus.begins_with("door"):
+		var i := focus.right(1).to_int()
+		if state.can_enter(i) or current_room() == i:
+			if house.people.toggle(i, player.position):
+				sound.play("open" if house.people.is_open(i) else "shut")
+			else:
+				notify(Lang.t("退开半步，给门留点地方。"))
+		else:
+			sound.play("knock")
+			house.people.knock(i)
+			return_view = camera.global_transform
+			var door: Vector3 = house.people.origins[i]
+			var eye := Vector3(door.x * 0.24, door.y + 1.59, door.z - 0.46)
+			camera.global_transform = Transform3D(Basis.IDENTITY, eye).looking_at(
+				Vector3(door.x, door.y + 1.26, eye.z)
+			)
+			if i == 4 and state.incident:
+				state.investigate()
+				save_game()
+			show_screen("knock")
+		return
+	if focus == "mat" and state.guest_nights > 0:
+		show_screen("bed")
+		return
 	if focus.begins_with("bed") or focus.begins_with("window"):
 		var index := focus.right(1).to_int()
 		if index != state.room:
@@ -423,8 +622,6 @@ func interact():
 				execute("restart")
 			elif "ac" in state.used:
 				notify(Lang.t("开关跳回了 OFF。先弄清楚怎么回事吧。"))
-			elif state.actions <= 0:
-				notify(Lang.t("今天没时段了，去卧室睡吧。"))
 			else:
 				show_screen("ac")
 		"tenant", "unit":
@@ -455,7 +652,7 @@ func reach(pressed: bool):
 		holding = true
 		if watching:
 			execute("caught")
-		elif state.yoga and not alert and randf() < 0.22 + 0.3 * state.tension():
+		elif state.aunt_present() and not alert and randf() < 0.22 + 0.3 * state.tension():
 			# A click may interrupt a stretch, but always leave a warning window.
 			glance_period = minf(glance_period, glance + state.warning() + 0.19)
 	elif holding:
@@ -465,7 +662,7 @@ func reach(pressed: bool):
 func pretend():
 	aim_at_art = true
 	show_screen("play")
-	notify(Lang.t("「这画里的湖，是密歇根湖吧？」  ·  没花时段"))
+	notify(Lang.t("「这画里的湖，是密歇根湖吧？」"))
 
 
 func hit():
@@ -475,16 +672,16 @@ func hit():
 func execute(id: String):
 	if state.act(id):
 		if id == "assist":
-			glance = 0
-			alert = false
-			watching = false
+			reset_glance()
 		commit()
-		if id == "drain":
+		if id in ["ac", "assist", "off", "restart"]:
+			sound.play("switch")
+		elif id == "drain":
 			sound.play("mop")
 		else:
 			sound.play("dark" if id in ["caught", "plunge"] else "ok")
 	else:
-		notify(Lang.t("时段、余额或人情不够。"))
+		notify(Lang.t("剩余时间、余额或人情不够。"))
 
 
 func change_language(english: bool):
@@ -512,21 +709,17 @@ func select(id: String):
 			show_screen("rooms")
 		"random":
 			start_game(false, randi_range(0, 4))
+			begin_story(true)
 		"room0", "room1", "room2", "room3", "room4":
 			start_game(false, id.right(1).to_int())
+			begin_story(true)
 		"quit":
 			get_tree().quit()
 		"sleep":
-			var previous_day := state.day
-			state.sleep_night()
-			if state.day != previous_day:
-				reset_position()
-			commit()
-			if screen == "play":
-				sound.play("start" if state.day != previous_day else "look")
+			request_sleep()
 		"stay", "leave":
 			state.choose(id == "stay")
-			reset_position()
+			start_evening()
 			commit()
 		"minigame":
 			angle = -PI / 2
@@ -541,7 +734,7 @@ func select(id: String):
 			show_screen("pack")
 		"map":
 			show_screen("guide")
-		"ask", "call", "join", "decline", "drain", "trade":
+		"visit_one", "visit_two", "ask", "call", "join", "decline", "drain", "trade":
 			execute(id)
 		"rest", "pay", "fan", "robot", "move", "meal", "extra", "clean", "plugs", "boxes", "clip", "tag", "window", "blind", "off", "agree", "quiet", "wash", "swap", "borrow":
 			execute(id)
@@ -587,6 +780,14 @@ func local_temp() -> int:
 
 
 func focus_label() -> String:
+	if focus == "mat":
+		return Lang.t("我的凉席")
+	if focus.begins_with("door"):
+		var i := focus.right(1).to_int()
+		var label := Lang.t("敲门问问")
+		if state.can_enter(i) or current_room() == i:
+			label = Lang.t("关门") if house.people.is_open(i) else Lang.t("开门")
+		return "%s  ·  %s" % [Lease.ROOMS[i].left(3), label]
 	if focus == "carpet":
 		return Lang.t("积水的地毯") if state.carpet == Lease.Carpet.FLOODED else Lang.t("潮湿的地毯")
 	if focus.begins_with("bed"):

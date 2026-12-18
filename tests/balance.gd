@@ -125,7 +125,8 @@ func batch(room: int) -> Array:
 			if (
 				s.money < 0
 				or s.favors < 0
-				or s.actions < 0
+				or s.minute < Lease.START
+				or s.minute > Lease.MIDNIGHT
 				or s.day > 40
 				or (s.ending == "" and s.day != today + 1)
 			):
@@ -187,6 +188,10 @@ func settle():
 func play_day():
 	if profile == "sleep":
 		return
+	# Include searching, walking between floors and waiting out a glance.
+	# These are assumptions about play pace, separate from chore costs.
+	var seconds := 90 if profile in ["casual", "curtains"] else 55 if profile == "regular" else 38
+	s.tick(seconds * Lease.CLOCK_RATE)
 	if profile in ["routine", "rush", "stall"]:
 		if profile == "stall":
 			s.act("join")
@@ -241,7 +246,8 @@ func play_day():
 			s.act("drain")
 	if s.chores:
 		var should_pay: bool = (
-			profile == "pay" or (not fan_only and (s.hp < 36 or s.calm < 33 or s.actions < 3 or s.robot))
+			profile == "pay"
+			or (not fan_only and (s.hp < 36 or s.calm < 33 or s.minute > Lease.START + 180 or s.robot))
 		)
 		if should_pay and s.act("pay"):
 			paid += 1
@@ -264,7 +270,7 @@ func play_day():
 		var miss: float = 0.0 if profile == "expert" else (0.035 if skilled else 0.20 if casual else 0.10)
 		if not casual and s.available("assist") and (not skilled or s.favors > 1 or basement):
 			s.act("assist")
-		elif s.yoga and risk < miss * (1.45 - s.warning() * 0.35 + s.tension() * 0.5):
+		elif s.aunt_present() and risk < miss * (1.45 - s.warning() * 0.35 + s.tension() * 0.5):
 			s.act("caught")
 		else:
 			s.act("ac")

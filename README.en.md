@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · English
 
-Chicago's North Shore, midsummer. It's 86°F inside. Your landlady is doing yoga in the living room. Between you and sweet relief stand 2.1 seconds.
+Midsummer on Chicago’s North Shore. Auntie hands you the keys and says, “Make yourself at home.” That night it’s 86°F indoors. You ask her about the AC.
 
 A single-player, first-person game about surviving a summer in a shared house. Move out after night 30 or stay for a different ending on night 40. Your score is health plus mood, up to 200. If either reaches zero, you move out early.
 
@@ -46,7 +46,9 @@ On both platforms, only `build` needs export templates. If missing, the script d
 
 ## Controls and saves
 
-Draw a random key or choose a room. Exploring is free. Most days give you three action slots. Face your own bed and press E to turn in. Each completed action saves automatically. Continuing puts you back in your bedroom. Confirming a new room overwrites your current lease on that computer.
+Draw a key or choose a room. You get home at 16:00, or 18:00 after covering a shift. Five real seconds equal ten in-game minutes. Time passes while walking, waiting, reaching for the thermostat and aiming the plunger. The map, chat, menus, fridge puzzle and story scenes pause the clock. Buttons show extra chore time. Tasks that would run past midnight are disabled.
+
+Press E by your bed or an invited sleeping mat to turn in early. Midnight ends the evening automatically, with a conversation on the first night. Actions, pausing and every 15 game minutes trigger a save. Continuing returns you to your bedroom. Old saves convert remaining slots into evening time. Confirming a new room replaces your current lease.
 
 - macOS saves to `~/Library/Application Support/AC-Fighting/lease_v1.save`.
 - Windows saves to `%APPDATA%\AC-Fighting\lease_v1.save`.
@@ -54,7 +56,7 @@ Draw a random key or choose a room. Exploring is free. Most days give you three 
 | Input | Action |
 | --- | --- |
 | WASD and mouse | Walk and look around |
-| E or left click | Interact with a nearby object |
+| E or left click | Interact, slide your door, knock or advance dialogue. Esc skips a scene |
 | Hold left click at the thermostat | Hold for 2.1 seconds to start the AC. Let go early to admire the painting if Auntie turns around |
 | Q at the thermostat | Spend a favor to get cover from a roommate |
 | Space or left click | Plunge as the needle crosses the green zone |
@@ -67,9 +69,11 @@ Draw a random key or choose a room. Exploring is free. Most days give you three 
 
 ## Life in the house
 
-Nightly fatigue costs 1, 2, 3 and 5 points from each meter starting on days 1, 8, 21 and 31. Each unused slot offsets up to 2 fatigue. Check your bed to see the expected changes, their causes and warnings about an early move-out. Breakfast applies after the overnight check.
+Nightly fatigue costs 1, 2, 3 and 5 points from each meter starting on days 1, 8, 21 and 31. Each full hour before 22:00 saves one point of fatigue, down to zero. Check your bed to see the expected changes, their causes and warnings about an early move-out. Breakfast applies after the overnight check.
 
 Your own shelf fits a safe small breakfast. Borrow space for a large one or risk using someone else's shelf. Labeling the box makes it less likely to get tossed. When Auntie visits Australia, nobody polices the fridge, but the robot vacuum can't keep up with the mess. Upstairs, experiment with curtains and evening breezes. In B01, try arranging a quiet night in advance.
+
+Watch chat on days 3–6 for a fan delivery. Knock at the room named in chat. Spend one or two favors to stay that many nights, once per lease. Look for a mat and a shared fan. The bedtime preview uses the host room’s temperature.
 
 The [design notes](docs/DESIGN.en.md) cover mechanics and ideas. The [balance report](docs/BALANCE.en.md) explains the numbers and simulations. Both contain spoilers.
 
@@ -77,7 +81,7 @@ The [design notes](docs/DESIGN.en.md) cover mechanics and ideas. The [balance re
 
 Tab opens the current floor. The red arrow shows your position and facing direction. A gold key marks your room. Hover over a place on the right to locate it. Previewing floors costs no time and leaves you where you are. The basement map shows flooding but keeps the whereabouts of Auntie and your roommates secret.
 
-The top left shows health, mood, slots, cash and favors. Changes flash green for gains and red for setbacks. A warning appears at 25 health or mood and below. Check the bed for nighttime temperature and expected losses.
+The top left shows health, mood, time, cash and favors. Changes flash green for gains and red for setbacks. A warning appears at 25 health or mood and below. Check the bed for nighttime temperature and expected losses.
 
 ## Three floors
 
@@ -91,11 +95,11 @@ The stairs are on the west side. On 1F, take the south entrance near the island 
 
 Try 2F first. Find the binder clip on the sill and see how weather and curtains affect your room. Then try B01 and listen to the blower. Day 2 brings showers, day 5 a storm. Weather varies after that.
 
-Press P for messages. After a storm, ask for help or volunteer to help B01. With both people present, face the carpet in B01 and press E to drain it. The carpet stays damp. Run the AC through another action that costs a slot or keep it on overnight. Check the bed to see the costs.
+Press P for messages. After a storm, ask for help or volunteer to help B01. With both people present, face the carpet in B01 and press E to drain it. The carpet stays damp. Run the AC for a total of 45 minutes or keep it on overnight. Check the bed to see the costs.
 
 ## First night
 
-Listen for the yoga mat. Wait until Auntie looks away before touching the thermostat. Move a roommate's car and the gas money will bring your starting budget up to the price of a fan. If you're on toilet duty, use your last slot to plunge or pay $10 and spend the time making dinner.
+Find the sunburst clock in the living room. Listen for the mat, spoon, broom and footsteps. When they fall quiet, watch where Auntie looks. The upstairs hall has a pendulum clock. A digital clock hangs over the laundry downstairs. Moving a car pays the $5 you need to afford a fan. Save 45 minutes for toilet duty or pay $10.
 
 ## Project layout
 
@@ -105,11 +109,11 @@ The game uses the Compatibility renderer. [main.tscn](main.tscn) builds the hous
 | --- | --- |
 | [scripts/main.gd](scripts/main.gd) | Movement, line of sight, warnings, interaction, menus and saving |
 | [scripts/lease.gd](scripts/lease.gd) | Events, action rules, overnight settlement and save fields |
-| [scripts/world/](scripts/world/) | `house.gd` builds floors, stairs and rain effects. `interior.gd` creates people and furniture |
+| [scripts/world/](scripts/world/) | Rooms and furniture, three clocks, Auntie’s routine, tenant models and door access |
 | [scripts/map/](scripts/map/) | `floor_plan.gd` caches geometry, `furniture.gd` draws furnishings and `map_view.gd` overlays live state |
 | [scripts/ui/](scripts/ui/) | `hud.gd` draws the bilingual interface. `stickers.gd` provides vector icons |
 | [scripts/i18n/](scripts/i18n/) | `language.gd` handles preferences and messages. `english.gd` maps Chinese source strings to English |
-| [scripts/sound.gd](scripts/sound.gd) | Synthesized sound cues |
+| [scripts/sound.gd](scripts/sound.gd) | Original synthesized music, action cues and positional audio |
 | [tests/](tests/) | Rules, scenes, simulations and optional Lean proofs |
 | [tools/](tools/) | Engine pins, checksums and the notice generator |
 

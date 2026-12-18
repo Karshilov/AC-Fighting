@@ -22,14 +22,14 @@ var flags := []
 var plaques := []
 var fan_points := []
 var roommate: Node3D
-var legs := []
+var clocks := preload("res://scripts/world/clocks.gd").new()
+var people := preload("res://scripts/world/household.gd").new()
 var wheel: Node3D
 var sun_patches := []
 var route_length := 0.0
 var desk_lights := []
 var stain: Node3D
 var puddles: Node3D
-var partner: Node3D
 var showers: Node3D
 var raindrops := []
 var drip: Node3D
@@ -42,6 +42,7 @@ func build(typeface: SystemFont):
 	garden()
 	for floor_id in [-1, 0, 1]:
 		storey(floor_id)
+		east_side(floor_id)
 	for low in [-1, 0]:
 		stair(low)
 	for index in 5:
@@ -53,7 +54,11 @@ func build(typeface: SystemFont):
 	details()
 	communal()
 	utilities()
-	make_tenant()
+	clocks.build(self)
+	people.build(self)
+	roommate = people.residents[4]
+	for i in range(1, ROUTE.size()):
+		route_length += ROUTE[i - 1].distance_to(ROUTE[i])
 	leak()
 
 
@@ -101,19 +106,21 @@ func storey(level: int):
 	var floor_tint: String = ["d69461", "e9ac75", "719197"][level]
 	var paint: String = ["f5cf9e", "f5d9b3", "859cab"][level]
 	if level == -1:
-		slab(-8, 8, -4, 10, y, floor_tint)
+		slab(-8, 11, -6, 10, y, floor_tint)
 	else:
-		slab(-8, -5.55, -4, -2, y, floor_tint)
+		slab(-8, -5.55, -6, -2, y, floor_tint)
 		slab(-8, -5.55, 3.6, 10, y, floor_tint)
-		slab(-5.55, 8, -4, 10, y, floor_tint)
-	for x in [-8, 8]:
-		partition(y, x, 3, 14.1, true, paint)
+		slab(-5.55, 11, -6, 10, y, floor_tint)
+	for x in [-8, 11]:
+		partition(y, x, 2, 16.1, true, paint)
 	if level == -1:
-		partition(y, 0, -4, 16, false, paint)
+		partition(y, 1.5, -6, 19, false, paint)
 	else:
-		partition(y, -3.75, -4, 8.5, false, paint)
-		window(Vector3(2.25, y, -4), 3.5)
-		partition(y, 6, -4, 4, false, paint)
+		partition(y, -3.75, -6, 8.5, false, paint)
+		window(Vector3(2.25, y, -6), 3.5)
+		partition(y, 5.5, -6, 3, false, paint)
+		window(Vector3(8.5, y, -6), 3)
+		partition(y, 10.5, -6, 1, false, paint)
 	# A separate front hall leads to the rooms at both sides.
 	for side in [-1, 1]:
 		var cx: float = side * 4.85
@@ -139,26 +146,74 @@ func storey(level: int):
 		partition(y, 1.75, 4.45, 2.1, true)
 		door(1.75, y, 2.68, CREAM)
 		bathroom(level)
-		for z in [-3.82, 1.94, 5.38]:
-			box(Vector3(1.22, y + 3.12, z), Vector3(13.46, 0.16, 0.15), OAK)
+		for z in [-5.82, 1.94, 5.38]:
+			box(Vector3(2.72, y + 3.12, z), Vector3(16.46, 0.16, 0.15), OAK)
 		if level == 1:
-			box(Vector3(0, 6.7, 3), Vector3(16.2, 0.2, 14.2), CREAM)
+			box(Vector3(1.5, 6.7, 2), Vector3(19.2, 0.2, 16.2), CREAM)
 			for side in [-1, 1]:
-				box(Vector3(4.1 * side, 8.03, 3), Vector3(8.9, 0.22, 14.65), "74423e").rotation.z = (
+				box(Vector3(1.5 + 4.8 * side, 8.25, 2), Vector3(10.4, 0.22, 16.65), "74423e").rotation.z = (
 					-0.31 * side
 				)
-			for z in [-4, 10]:
+			for z in [-6, 10]:
 				for i in 14:
-					box(Vector3(0, 6.82 + i * 0.18, z), Vector3(16.0 - i * 1.14, 0.186, 0.14), CREAM)
+					box(Vector3(1.5, 6.82 + i * 0.212, z), Vector3(19.0 - i * 1.35, 0.217, 0.14), CREAM)
 	else:
 		partition(y, 0.55, 2.2, 4.5, false, paint)
-		partition(y, 6.8, 2.2, 2.4, false, paint)
+		partition(y, 8.3, 2.2, 5.4, false, paint)
 	light_at(Vector3(-3.35, y + 2.56, 3.66), "ffd69e" if level >= 0 else "abcfff", 5.8, 1.1)
 	light_at(Vector3(0, y + 2.6, 7.4), "ffdaa4", 4.5, 1.2)
 	if level != 0:
 		light_at(Vector3(1, y + 2.62, -0.56), "ffeab7" if level > 0 else "82bbf4", 7.5, 1.3)
 	if level >= 0:
 		light_at(Vector3(6, y + 2.42, -0.34), "ffdabe", 4.5, 0.8)
+
+
+func east_side(level: int):
+	var y := H * level
+	partition(y, 9.5, 5.5, 3)
+	partition(y, 9.5, 10, 3)
+	if level == -1:
+		for x in [8.1, 9.6]:
+			for z in [7.28, 8.7]:
+				var crate := box(Vector3(x, y + 0.48, z), Vector3(1.28, 0.96, 1.24), WOOD, self, true)
+				plan.place("crate", crate)
+				box(Vector3(x, y + 0.48, z), Vector3(0.2, 0.97, 1.26), OAK)
+		for j in 4:
+			plan.place(
+				"cabinet",
+				box(Vector3(7.2 + j * 0.89, y + 0.66, -5.42), Vector3(0.85, 1.32, 0.76), BLUE, self, true)
+			)
+		return
+	# A window bench in the new bay and a quiet corner in each east bedroom.
+	for z in [-5.28, 9.4]:
+		var x := 8.51 if z < 0 else 9.42
+		var bench := group(Vector3(x, y, z))
+		plan.place("island", bench)
+		box(Vector3(0, 0.26, 0), Vector3(2.32, 0.52, 0.81), OAK, bench, true)
+		box(Vector3(0, 0.57, 0), Vector3(2.33, 0.11, 0.84), FABRICS[level * 2 + 1], bench)
+		for side in [-1, 1]:
+			oval(Vector3(0.79 * side, 0.76, 0), Vector3(0.59, 0.38, 0.52), GOLD if side > 0 else CREAM, bench)
+		plant(Vector3(x - 0.98, y, z + 1.26) if z < 0 else Vector3(10.27, y, 6.25), 1.34)
+	plan.place(
+		"round_rug",
+		oval(Vector3(8.5, y + 0.018, -2.19), Vector3(4.64, 0.022, 4.1), "7fb891" if level == 0 else "dea6bb"),
+		0
+	)
+	for side in [-1, 1]:
+		var pos := Vector3(8.5 + 1.36 * side, y + 0.33, -2.2)
+		plan.place("pouf", oval(pos, Vector3(1.45, 0.65, 1.08), PEACH))
+		solid(pos, Vector3(1.22, 0.53, 0.9))
+	var table := Vector3(8.5, y + 0.55, -2.2)
+	plan.place("dining", cyl(table, 0.68, 0.08, OAK))
+	solid(table, Vector3(1.13, 0.8, 1.12))
+	cyl(table - Vector3.UP * 0.28, 0.13, 0.54, WOOD)
+	for j in 3:
+		box(table + Vector3(0, 0.07 + j * 0.06, 0), Vector3(0.54, 0.05, 0.37), FABRICS[j]).rotation.y = (
+			j * 0.19
+		)
+	picture(Vector3(10.9, y + 1.73, -2.15), 1.67, -PI / 2)
+	light_at(Vector3(8.5, y + 2.66, -2.0), "ffdbb5", 5, 1.45)
+	light_at(Vector3(9.45, y + 2.7, 8.0), "ffe1bf", 4, 1.08)
 
 
 func stair(low: int):
@@ -192,19 +247,10 @@ func stair(low: int):
 	for up in [true, false]:
 		var h := y if up else y + H
 		var z := 4.58 if up else -2.89
-		var dest := ("二楼" if low == 0 else "一楼") if up else ("一楼" if low == 0 else "地下室")
-		box(Vector3(-7.88, h + 1.67, z), Vector3(0.08, 0.55, 1.6), BLUE)
-		label3(("上楼  ·  " if up else "下楼  ·  ") + dest, Vector3(-7.825, h + 1.67, z), 0.163, TRIM).rotation.y = (
-			PI / 2
-		)
-		if is_zero_approx(h) and not up:
-			continue
-		var tx := -5.415
-		box(Vector3(tx, h + 1.9, 0.8), Vector3(0.07, 0.48, 2.98), BLUE)
-		var caption := (
-			"←  二楼     地下室  →" if is_zero_approx(h) else ("←  上楼去 " + dest if up else "下楼去 " + dest + "  →")
-		)
-		label3(caption, Vector3(tx + 0.05, h + 1.9, 0.8), 0.196, TRIM).rotation.y = PI / 2
+		for h_step in [1.65, 1.84]:
+			box(Vector3(-7.91, h + h_step, z), Vector3(0.04, 0.052, 0.63), GOLD).rotation.x = (
+				0.32 if up else -0.32
+			)
 	light_at(Vector3(STAIRS, y + 3.73, 0.8), "ffce83", 4.2, 1.25)
 
 
@@ -219,9 +265,8 @@ func suite(i: int):
 	var nameplate := group(Vector3(-1.56 * side, y + 1.62, 8.32))
 	nameplate.rotation.y = side * PI / 2
 	box(Vector3.ZERO, Vector3(1.22, 0.59, 0.07), accent, nameplate)
-	label3(Rental.ROOMS[i], Vector3(0, 0.09, 0.05), 0.146, TRIM, nameplate)
-	plaques.append(label3("出租中", Vector3(0, -0.135, 0.05), 0.113, "ffdd91", nameplate))
-	label3(Rental.ROOMS[i], Vector3(-1.57 * side, y + 2.81, 6.83), 0.16, DARK).rotation.y = side * PI / 2
+	label3(Rental.ROOMS[i].left(3), Vector3(0, 0, 0.05), 0.21, TRIM, nameplate)
+	plaques.append(nameplate)
 	var win := group(Vector3(0, 0, 0.08), g)
 	if i == 4:
 		plan.window(Vector3(x, y, 10), 2.9)
@@ -442,16 +487,14 @@ func communal():
 	plant(Vector3(-4.36, 1.154, 2.86), 0.44)
 	for i in 3:
 		cyl(Vector3(-3.68 + i * 0.29, 1.26, 2.84), 0.108, 0.231, FABRICS[i])
-	label3("楼梯  ·  走廊", Vector3(-3.48, 2.12, 5.39), 0.23, BLUE).rotation.y = PI
-	label3("←   餐厨     /     客厅   →", Vector3(-0.63, 2.68, 0.16), 0.145, DARK)
 	for y in [0.0, H]:
-		var g := group(Vector3(6.69, y, 0.5))
+		var g := group(Vector3(8.49, y, 0.5))
 		plan.place("tv", g)
 		box(Vector3(0, 0.46, 0.46), Vector3(2, 0.91, 0.63), OAK, g, true)
 		box(Vector3(0, 1.63, 0.53), Vector3(1.87, 1.12, 0.08), DARK, g)
 		box(Vector3(0, 1.63, 0.46), Vector3(1.77, 1.02, 0.07), BLUE, g)
 		label3("北岸", Vector3(0, 1.63, 0.4), 0.17, TRIM, g).rotation.y = PI
-		plant(Vector3(6.9, y, -3.06), 1.54)
+		plant(Vector3(10.43, y, -4.96), 1.54)
 		for j in 3:
 			plan.place(
 				"cabinet",
@@ -461,7 +504,7 @@ func communal():
 		plant(Vector3(6.07, y + 0.83, 4.86), 0.65)
 	# Reading loft with a low library and a checkers table.
 	for j in 2:
-		var bookcase := group(Vector3(-3.63 + j * 2.4, H, -3.61))
+		var bookcase := group(Vector3(-3.63 + j * 2.4, H, -5.61))
 		plan.place("library", bookcase)
 		box(Vector3(0, 1.32, 0), Vector3(2.22, 2.64, 0.49), WOOD, bookcase, true)
 		for k in 4:
@@ -486,7 +529,6 @@ func communal():
 		solid(Vector3(1, H + 0.26, z), Vector3(1.38, 0.56, 0.86))
 	plant(Vector3(3.97, H, -2.67), 1.31)
 	picture(Vector3(3.39, H + 1.7, 1.79), 1.83, PI)
-	label3("←  201           202  →", Vector3(-0.12, H + 2.55, 9.77), 0.22, BLUE).rotation.y = PI
 	box(Vector3(0, -0.31, 20), Vector3(80, 0.44, 20), "98be69")
 	for j in 41:
 		box(Vector3(j * 0.5 - 10, 0.58, 15.1), Vector3(0.44, 1.19, 0.07), "ffedc0")
@@ -501,7 +543,7 @@ func communal():
 
 
 func utilities():
-	var g := group(Vector3(0, -H, 0))
+	var g := group(Vector3(0, -H, -2))
 	for x in [-3.85, 1.55, 5.24]:
 		rod(Vector3(x, 2.91, -3.91), Vector3(x, 2.91, 5.5), 0.114, "95a9b3", g)
 	for x in [-3.81, 0.24, 4.31]:
@@ -515,8 +557,7 @@ func utilities():
 		cyl(Vector3(x, 0.79, -2.41), 0.56, 0.2, BLUE, g).rotation.x = PI / 2
 		cyl(Vector3(x, 0.79, -2.28), 0.45, 0.12, "7cb5c9", g).rotation.x = PI / 2
 		label3("洗衣" if i == 0 else "烘干", Vector3(x, 1.49, -2.365), 0.14, TRIM, g)
-	spot("wash", Vector3(1.63, -H + 1.25, -2.22))
-	label3("洗 衣 房", Vector3(1.75, 2.34, -3.85), 0.32, CREAM, g)
+	spot("wash", Vector3(1.63, -H + 1.25, -4.22))
 	plan.place("unit", box(Vector3(-2.95, 1.26, -3.08), Vector3(2.61, 2.52, 1.6), "477080", g, true))
 	box(Vector3(-2.95, 1.36, -2.21), Vector3(2.32, 2.05, 0.13), "314957", g)
 	cyl(Vector3(-2.95, 1.44, -2.11), 0.79, 0.09, "97abb9", g).rotation.x = PI / 2
@@ -527,7 +568,7 @@ func utilities():
 		oval(Vector3(0, 0.33, 0), Vector3(0.27, 0.8, 0.08), BLUE, blade)
 	for i in 11:
 		box(Vector3(-2.95, 0.71 + i * 0.145, -1.95), Vector3(1.68, 0.024, 0.03), CREAM, g)
-	spot("unit", Vector3(-2.95, -H + 1.35, -1.88))
+	spot("unit", Vector3(-2.95, -H + 1.35, -3.88))
 	label3("风机    /    01", Vector3(-2.95, 0.48, -1.95), 0.179, TRIM, g)
 	for i in 18:
 		var stack := group(Vector3(3.08 + 1.35 * (i % 3), 0, 6.45 + 1.4 * ((i / 3) % 3)))
@@ -536,29 +577,6 @@ func utilities():
 			plan.place("crate", stack)
 		box(Vector3.ZERO, Vector3(1.29, 0.91, 1.34), "c48c57", stack, true)
 		box(Vector3(0, 0, 0), Vector3(0.14, 0.935, 1.38), "f0c579", stack)
-	label3("杂物间", Vector3(1.55, -H + 2.77, 6.8), 0.166, BLUE).rotation.y = -PI / 2
-
-
-func make_tenant():
-	roommate = group(ROUTE[0])
-	shadow(Vector3.ZERO, 0.81, 0.54, roommate)
-	for sign_x in [-1, 1]:
-		var leg := group(Vector3(sign_x * 0.124, 0.71, 0), roommate)
-		legs.append(leg)
-		cyl(Vector3(0, -0.29, 0), 0.106, 0.59, "38455c", leg)
-		oval(Vector3(0, -0.63, 0.05), Vector3(0.23, 0.15, 0.41), CREAM, leg)
-		rod(Vector3(0.24 * sign_x, 1.16, 0), Vector3(0.35 * sign_x, 0.8, 0.05), 0.09, "6461a0", roommate)
-		oval(Vector3(0.35 * sign_x, 0.76, 0.05), Vector3.ONE * 0.174, "edac84", roommate)
-	cyl(Vector3(0, 0.94, 0), 0.31, 0.62, "7363af", roommate, 0.247)
-	oval(Vector3(0, 1.57, 0), Vector3(0.71, 0.68, 0.69), "e6a376", roommate)
-	oval(Vector3(0, 1.81, -0.05), Vector3(0.82, 0.39, 0.82), DARK, roommate)
-	for i in [-1, 1]:
-		oval(Vector3(i * 0.14, 1.55, 0.312), Vector3(0.06, 0.096, 0.045), DARK, roommate)
-		oval(Vector3(i * 0.37, 1.57, 0), Vector3(0.171, 0.36, 0.33), GOLD, roommate)
-	rod(Vector3(-0.06, 1.42, 0.32), Vector3(0.06, 1.42, 0.32), 0.012, DARK, roommate)
-	for i in range(1, ROUTE.size()):
-		route_length += ROUTE[i - 1].distance_to(ROUTE[i])
-	roommate.visible = false
 
 
 func position_tenant(t: float, returning: bool):
@@ -572,43 +590,54 @@ func position_tenant(t: float, returning: bool):
 			roommate.position = start.lerp(end, distance / length)
 			var dir := (end - start) * (-1 if returning else 1)
 			roommate.rotation.y = atan2(dir.x, dir.z)
-			legs[0].rotation.x = sin(t * 53) * 0.45
-			legs[1].rotation.x = -legs[0].rotation.x
+			people.residents[4].pose(t * 10.0, sin(t * 53), smoothstep(0.96, 1.0, t))
 			break
 		distance -= length
 
 
 func sync(state):
 	super(state)
+	clocks.update(state.minute)
 	dynamic.fan.position = fan_points[state.room]
 	dynamic.fan.rotation.y = PI
 	for i in 5:
-		update_sign(plaques[i], "你的房间" if i == state.room else "室友的房间")
+		plaques[i].get_child(0).material_override = mat(GOLD if i == state.room else ACCENTS[i])
 		shades[i].visible = state.blind and i == state.room
 		flags[i].visible = state.window_open and i == state.room
-		desk_lights[i].light_energy = 1.3 if state.actions < 2 else 0.42
+		desk_lights[i].light_energy = 1.3 if not state.daylight() else 0.42
 		if i < 4:
-			sun_patches[i].visible = state.actions >= 2 and not shades[i].visible and state.weather < 3
-	sun.rotation_degrees.y = 153 if state.actions < 2 else 26
-	if state.actions >= 2:
+			sun_patches[i].visible = state.daylight() and not shades[i].visible and state.weather < 3
+	sun.rotation_degrees.y = 153 if not state.daylight() else 26
+	if state.daylight():
 		sun.light_energy *= 0.68
-	if state.actions < 2:
-		env.background_color = Color("f9ae85")
-	else:
 		env.background_color = Color("a0def8")
+	else:
+		evening(state.hour())
 	showers.visible = state.weather >= 3
 	if showers.visible:
-		sun.light_energy = 0.24
-		env.background_color = Color("8398a2")
+		sun.light_energy = minf(0.24, sun.light_energy)
+		env.background_color = Color("8398a2") if state.hour() < 21 else Color("232f46")
 		env.ambient_light_color = Color("c3d1e1")
 	stain.visible = state.carpet != Rental.Carpet.DRY
 	puddles.visible = state.carpet == Rental.Carpet.FLOODED
 	drip.visible = showers.visible and stain.visible
-	partner.visible = state.helper and puddles.visible
+	people.sync(self, state)
 	if stain.visible:
 		targets.carpet = Vector3(-4.45, -3.11, 7.39)
 	else:
 		targets.erase("carpet")
+
+
+func evening(hour: int):
+	var night := hour >= 21
+	sun.light_energy = 0.08 if night else 0.34
+	env.ambient_light_energy *= 0.67 if night else 0.86
+	env.ambient_light_color = env.ambient_light_color.lerp(Color("9baae3"), 0.65 if night else 0.25)
+	env.background_color = Color("293556") if night else Color("f9ae85")
+	for lamp in desk_lights:
+		lamp.light_energy = 1.3
+	for patch in sun_patches:
+		patch.visible = false
 
 
 func ambience(s, t: float, dt: float):
@@ -640,16 +669,12 @@ func leak():
 	cyl(Vector3(0, 0.427, 0), 0.25, 0.027, "459ab8", bucket)
 	rod(Vector3(0, 0.29, 0), Vector3(0.32, 1.42, 0), 0.037, WOOD, bucket)
 	drip = oval(Vector3(-4.09, -1.56, 9.53), Vector3(0.075, 0.174, 0.075), "85c6f5")
-	partner = roommate.duplicate()
-	add_child(partner)
-	partner.position = Vector3(-3.24, -3.4, 8.43)
-	partner.rotation.y = -2.25
 	showers = group(Vector3.ZERO)
 	for i in 230:
 		var drop := rod(Vector3.ZERO, Vector3(0.046, 0.37, 0), 0.012, "c5ecffb8", showers)
 		drop.position = Vector3(
-			-8 + fposmod(i * 3.567, 16),
+			-8 + fposmod(i * 3.567, 19),
 			fposmod(i * 1.017, 7.8),
-			10.5 + fposmod(i * 0.835, 2.9) if i % 4 else -4.46
+			10.5 + fposmod(i * 0.835, 2.9) if i % 4 else -6.46
 		)
 		raindrops.append(drop)

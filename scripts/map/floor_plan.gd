@@ -3,9 +3,9 @@ extends RefCounted
 # Keep an orthographic X/Z projection of the furnished house. Only scenery
 # registered during construction belongs here, never actors or their routes.
 const Art = preload("res://scripts/map/furniture.gd")
-const UNIT := 48.0
+const UNIT := 40.0
 const SIZE := Vector2(816, 720)
-const ORIGIN := Vector2(408, 216)
+const ORIGIN := Vector2(348, 280)
 var height: float
 var stair_x: float
 var art := Art.new()
@@ -51,7 +51,7 @@ func place(kind: String, node: Node3D, layer := 1, room := -1):
 	var level := floori((p.y + 0.001) / height)
 	var axis := node.global_basis.x
 	var angle := rad_to_deg(atan2(axis.z, axis.x))
-	var ratio := axis.length() if kind == "plant" else 1.0
+	var ratio := (axis.length() if kind == "plant" else 1.0) * UNIT / 48.0
 	props[level][layer].append([kind, project(p), angle, ratio, room])
 
 
@@ -86,8 +86,8 @@ func compose(level: int) -> String:
 func flooring(level: int) -> String:
 	var svg := ""
 	for i in [9, 6, 3]:
-		svg += art.rect(24 - i, 35 - i, 768 + 2 * i, 672 + 2 * i, 8, "#082331", 0.28)
-	svg += art.rect(24, 24, 768, 672, 0, "#8b6050" if level >= 0 else "#486379")
+		svg += art.rect(28 - i, 51 - i, 760 + 2 * i, 640 + 2 * i, 8, "#082331", 0.28)
+	svg += art.rect(28, 40, 760, 640, 0, "#8b6050" if level >= 0 else "#486379")
 	var tints := ["#edb47e", "#efbe8c", "#ebb27a", "#e7ac75", "#edb782", "#f3c18e"]
 	if level > 0:
 		tints = ["#f3c593", "#f5ca94", "#edba85", "#efbc81", "#f6c994", "#f1c690"]
@@ -95,11 +95,11 @@ func flooring(level: int) -> String:
 		tints = ["#8fafb7", "#88a8b3", "#94b4b8", "#8aaab6", "#88a7b4", "#8caeba"]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 311 + level
-	for row in 42:
-		var y := 24 + row * 16
-		var x := 24
-		while x < 792:
-			var w := mini(792 - x, rng.randi_range(52, 156) if x == 24 else rng.randi_range(116, 214))
+	for row in 40:
+		var y := 40 + row * 16
+		var x := 28
+		while x < 788:
+			var w := mini(788 - x, rng.randi_range(52, 156) if x == 28 else rng.randi_range(116, 214))
 			svg += art.rect(x, y, w - 0.6, 15.45, 0, tints[rng.randi_range(0, 5)])
 			svg += art.rect(x, y, w - 0.6, 1.8, 0, "#fff2cc", 0.24)
 			if w > 64 and level >= 0:
@@ -113,7 +113,7 @@ func flooring(level: int) -> String:
 					0.13
 				)
 			x += w
-	svg += art.rect(24, 24, 768, 672, 0, "url(#daylight)", 0.48)
+	svg += art.rect(28, 40, 760, 640, 0, "url(#daylight)", 0.48)
 	for win in windows[level]:
 		var pt: Vector2 = win[0]
 		var w: float = win[1]
@@ -125,14 +125,15 @@ func flooring(level: int) -> String:
 				% [x, pt.y, w / 3 - 4, sign_y * 95, -w / 3 + 4]
 			)
 	var step_x := project(Vector3(stair_x, 0, 0)).x
-	svg += art.rect(step_x - 58, 120, 116, 269, 0, "#744335")
+	var step_y := project(Vector3(stair_x, 0, -2)).y
+	svg += art.rect(step_x - 48, step_y, 96, 224, 0, "#744335")
 	for i in 20:
-		var y := 120 + i * 13.44
-		svg += art.rect(step_x - 57, y, 114, 11.5, 0, "#cf8858")
-		svg += art.rect(step_x - 57, y + 8, 114, 3.5, 1, "#ffca85")
-	svg += art.rect(step_x - 58, 120, 116, 269, 0, "url(#stairShade)")
+		var y := step_y + i * 11.2
+		svg += art.rect(step_x - 47, y, 94, 10, 0, "#cf8858")
+		svg += art.rect(step_x - 47, y + 7, 94, 3.5, 1, "#ffca85")
+	svg += art.rect(step_x - 48, step_y, 96, 224, 0, "url(#stairShade)")
 	for d in [-1, 1]:
-		svg += art.raised(step_x + d * 51 - 3, 119, 6, 271, 2, "#d1995f", "#784634", 2)
+		svg += art.raised(step_x + d * 43 - 3, step_y - 1, 6, 226, 2, "#d1995f", "#784634", 2)
 	return svg
 
 
@@ -153,8 +154,8 @@ func structure(level: int) -> String:
 				b.position.x, b.position.y + course[1], b.size.x, b.size.y, 2, course[2], course[3]
 			)
 	for pt: Vector2 in doors[level]:
-		svg += art.rect(pt.x - 6, pt.y - 34, 12, 68, 1, "#ffe1a0", 0.59)
-		for dy in [-36.5, 36.5]:
+		svg += art.rect(pt.x - 6, pt.y - 28, 12, 56, 1, "#ffe1a0", 0.59)
+		for dy in [-30.4, 30.4]:
 			svg += art.raised(pt.x - 8, pt.y + dy - 5, 16, 10, 2, "#fff7e3", "#915330", 2)
 	for win in windows[level]:
 		var pt: Vector2 = win[0]

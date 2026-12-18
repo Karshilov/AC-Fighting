@@ -60,6 +60,21 @@ func draw(hud):
 	if state.fan and level == state.LEVELS[state.room]:
 		var fan := corner + Plan.project(game.house.dynamic.fan.position)
 		hud.icon("fan", fan.x, fan.y, 32)
+	var household = game.house.people
+	for i in 5:
+		if state.LEVELS[i] != level:
+			continue
+		if not household.is_open(i):
+			var door := corner + Plan.project(household.origins[i])
+			hud.block(Rect2(door - Vector2(3, 26), Vector2(6, 52)), Color("975732"), 2)
+	if household.loan_fan.visible and state.LEVELS[state.fan_host()] == level:
+		var desk := corner + Plan.project(household.loan_fan.position)
+		hud.icon("fan", desk.x, desk.y, 30)
+		if household.mattress.visible:
+			var mat := corner + Plan.project(household.mattress.position)
+			hud.block(Rect2(mat - Vector2(21, 38), Vector2(42, 76)), TEAL, 5)
+			hud.block(Rect2(mat + Vector2(-16, 20), Vector2(32, 13)), hud.SUN, 5)
+			hud.icon("moon", mat.x, mat.y - 7, 28)
 	hud.icon("map", x + 26, p.y + 52, 51)
 	hud.txt(x + 64, p.y + 63, Lang.t("合租地图"), 31, DEEP, false, true, 161)
 	hud.cap(x + 243, p.y + 53, "Q", 32)
@@ -139,7 +154,7 @@ func landmarks(game) -> Array:
 	if level == 0:
 		return [
 			[targets.ac.x, targets.ac.z, "snow", Lang.t("温控器"), Lang.t("正在制冷") if s.ac else Lang.t("空调已关闭")],
-			[targets.meal.x, -3.27, "box", Lang.t("冰箱"), Lang.t("已存好早餐") if s.stock else Lang.t("可以在这里备餐")],
+			[targets.meal.x, -5.27, "box", Lang.t("冰箱"), Lang.t("已存好早餐") if s.stock else Lang.t("可以在这里备餐")],
 			toilet,
 			[targets.clean.x, targets.clean.z, "broom", Lang.t("扫帚"), Lang.t("屋内脏乱  %d") % s.dirt],
 			[
@@ -159,8 +174,8 @@ func landmarks(game) -> Array:
 			down
 		]
 	return [
-		[-2.95, -3.08, "fan", Lang.t("中央风机"), Lang.t("正在运转") if s.ac else Lang.t("已停机")],
-		[1.8, -3.1, "wash", Lang.t("洗衣房"), Lang.t("衬衫洗好了") if s.shirt else Lang.t("洗衣机与烘干机")],
+		[-2.95, -5.08, "fan", Lang.t("中央风机"), Lang.t("正在运转") if s.ac else Lang.t("已停机")],
+		[1.8, -5.1, "wash", Lang.t("洗衣房"), Lang.t("衬衫洗好了") if s.shirt else Lang.t("洗衣机与烘干机")],
 		[
 			-4.41,
 			7.1,
@@ -183,20 +198,20 @@ func annotate(hud, corner: Vector2):
 		tag(hud, o, stairs, -2.96, "↓  " + FLOORS[level])
 	if level == 0:
 		tag(hud, o, -3.68, -2.22, Lang.t("厨房"))
-		tag(hud, o, 2.21, 0.72, Lang.t("客厅"))
-		tag(hud, o, -0.84, -2.13, Lang.t("冰箱"), "box")
-		tag(hud, o, -0.51, 1.14, Lang.t("温控器"), "snow")
-		tag(hud, o, 3.40, 1.44, Lang.t("扫帚"))
+		tag(hud, o, 2.5, -1.1, Lang.t("客厅"))
+		tag(hud, o, -0.84, -4.13, Lang.t("冰箱"), "box")
+		tag(hud, o, -0.78, 0.86, Lang.t("温控器"), "snow")
+		tag(hud, o, 4.07, 1.28, Lang.t("扫帚"))
 		tag(hud, o, -0.4, 9.06, Lang.t("车道"), "car")
 	elif level == 1:
 		tag(hud, o, -2.42, -2.55, Lang.t("阅览区"))
 		tag(hud, o, 3.07, 0.6, Lang.t("棋桌"))
 	else:
-		tag(hud, o, -2.95, -1.68, Lang.t("风机"), "fan")
-		tag(hud, o, 1.8, -1.68, Lang.t("洗衣房"), "wash")
+		tag(hud, o, -2.95, -3.68, Lang.t("风机"), "fan")
+		tag(hud, o, 1.8, -3.68, Lang.t("洗衣房"), "wash")
 		tag(hud, o, 4.43, 7.84, Lang.t("杂物间"), "box")
 	if level >= 0:
-		tag(hud, o, 3.25, 2.61, Lang.t("卫生间"), "wc")
+		tag(hud, o, 3.36, 3.04, Lang.t("卫生间"), "wc")
 	for side in 2:
 		if level < 0 and side == 1:
 			continue

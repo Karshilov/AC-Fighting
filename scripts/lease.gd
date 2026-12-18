@@ -1,6 +1,24 @@
 extends RefCounted
 
-# All lasting effects are committed through act() or sleep_night().
+# Simulate the evening after work. Exploration and time skips share one clock.
+const START := 16.0 * 60
+const MIDNIGHT := 24.0 * 60
+const CLOCK_RATE := 2.0
+const DRY_MINUTES := 45.0
+const DURATIONS := {
+	"meal": 85,
+	"packed": 85,
+	"extra": 85,
+	"borrow": 85,
+	"move": 30,
+	"clean": 75,
+	"wash": 75,
+	"swap": 60,
+	"drain": 90,
+	"rest": 75,
+	"perfect": 45,
+	"plunge": 45
+}
 const FAN := 25
 const ROBOT := 55
 const ROBOT_POWER := 7
@@ -8,7 +26,6 @@ const MEAL := Vector2i(3, 1)
 const BREAKFAST := Vector2i(2, 1)
 const LARGE_BREAKFAST := Vector2i(4, 2)
 const TOSS_PENALTY := 7
-const EARLY := 2
 const REST := Vector2i(1, 4)
 const COOL := Vector2i(1, 2)
 const WASH := Vector2i(0, 2)
@@ -38,11 +55,11 @@ const LEASE_FIELDS := [
 	"robot",
 	"heat",
 	"away_start",
-	"yoga",
+	"aunt_home",
 	"parking",
 	"chores",
 	"ac",
-	"actions",
+	"minute",
 	"used",
 	"message",
 	"ending",
@@ -79,7 +96,14 @@ const ROOM_FIELDS := [
 	"can_help",
 	"dry_days"
 ]
-const SAVE_FIELDS := LEASE_FIELDS + ROOM_FIELDS
+const VISIT_FIELDS := ["guest_nights", "invitation_used", "drying_minutes"]
+const SAVE_FIELDS := LEASE_FIELDS + ROOM_FIELDS + VISIT_FIELDS
+const ACTIVITIES := ["yoga", "kitchen", "sweep"]
+const NEIGHBORS := ["小夏", "阿杰", "安安", "小宇", "阿洛"]
+const FAN_NEWS := "室友  ·  小风扇到啦！还有张凉席，睡不着就来敲门吧。"
+const FIRST_REPLY := "阿姨  ·  哎呀，开窗就好啦。外面那么大的风，免费呢。"
+var guest_nights := 0
+var invitation_used := false
 var carpet := Carpet.DRY
 var damp_nights := 0
 var helper := false
@@ -117,13 +141,14 @@ var fan := false
 var robot := false
 var heat := 86
 var away_start := randi_range(9, 19)
-var yoga := true
+var aunt_home := true
 var parking := true
 var chores := true
 var ac := false
-var actions := 3
+var minute := START
+var drying_minutes := 0.0
 var used := []
-var message := "阿姨  ·  热了就开窗呀，外头还有风呢。"
+var message := "阿姨  ·  欢迎入住！在这儿就跟自己家一样，千万别客气。"
 var ending := ""
 var decision := false
 var caught := 0
@@ -133,6 +158,62 @@ var stock := false
 
 func away() -> bool:
 	return day >= away_start and day < away_start + 7
+
+
+func clock_text() -> String:
+	return "%02d:%02d" % [hour(), int(minute) % 60]
+
+
+func hour() -> int:
+	return floori(minute / 60.0)
+
+
+func daylight() -> bool:
+	return hour() < 19
+
+
+func duration(id: String) -> int:
+	return DURATIONS.get(id, 0)
+
+
+func aunt_present() -> bool:
+	# On some evenings she makes a short grocery run and comes back.
+	var errand := posmod(day * 7 + away_start, 4)
+	return aunt_home and not away() and not (day > 1 and errand < 2 and hour() == 18 + errand * 2)
+
+
+func activity() -> String:
+	if not aunt_present():
+		return "out"
+	var offset := 0 if day == 1 else posmod(away_start * 7 + day * 5, 3)
+	return ACTIVITIES[posmod(offset + hour() - 16, 3)]
+
+
+# The rental seed fixes the owner and delivery day without advancing weather RNG.
+func fan_host() -> int:
+	var candidates := [0, 1, 2, 3]
+	candidates.erase(room)
+	return candidates[hash([away_start, room, "owner"]) % candidates.size()]
+
+
+func fan_day() -> int:
+	return 3 + hash([away_start, room, "delivery"]) % 4
+
+
+func has_offer() -> bool:
+	return day >= fan_day() and not invitation_used
+
+
+func can_enter(index: int) -> bool:
+	return (
+		index == room
+		or (index == fan_host() and guest_nights > 0)
+		or (index == 4 and helper and carpet == Carpet.FLOODED)
+	)
+
+
+func sleeping_room() -> int:
+	return fan_host() if guest_nights else room
 
 
 func toss_percent() -> int:
@@ -164,14 +245,14 @@ func temperature(level := 0, overnight := false) -> int:
 		return 64 if ac else 72 + roundi((heat - 86) * 0.35)
 	if level == 0:
 		return 74 if ac else heat
-	var daylight := actions >= 2 and not overnight and weather < 3
-	return (74 if ac else heat) + (6 if daylight else 3)
+	var sunny := daylight() and not overnight and weather < 3
+	return (74 if ac else heat) + (6 if sunny else 3)
 
 
 func bedroom_temp(overnight := true) -> int:
-	var level: int = LEVELS[room]
+	var level: int = LEVELS[sleeping_room() if overnight else room]
 	var temp := temperature(level, overnight)
-	if level >= 0 and not ac:
+	if level >= 0 and not ac and not (overnight and guest_nights):
 		if blind:
 			temp -= 2 if level == 1 else 1
 		if window_open and weather in [0, 2]:
@@ -180,13 +261,13 @@ func bedroom_temp(overnight := true) -> int:
 
 
 func window_noise() -> bool:
-	return window_open and not ac and weather == 2 and not plugs
+	return guest_nights == 0 and window_open and not ac and weather == 2 and not plugs
 
 
 func respond(roll: float):
 	if room == 4 or agreed or reaction != 0 or carpet != Carpet.DRY:
 		return
-	var chance := 0.37 if actions > 0 else 0.54
+	var chance := 0.37 if hour() < 22 else 0.54
 	reaction = 2 if roll < chance else (1 if roll < chance + 0.21 else 0)
 	elapsed = 0.0
 
@@ -250,7 +331,17 @@ func snapshot() -> Dictionary:
 
 func restore(data: Dictionary) -> bool:
 	# Housing data is optional as a group. Never apply a partial room state.
-	var keys := SAVE_FIELDS if data.has("room") else LEASE_FIELDS
+	if data.has("yoga") and not data.has("aunt_home"):
+		data = data.duplicate()
+		data.aunt_home = data.yoga
+	if data.has("actions") and not data.has("minute") and data.actions is int:
+		data = data.duplicate()
+		data.minute = minf(MIDNIGHT - 5, START + (3 - clampi(data.actions, 0, 3)) * 160)
+	var keys := LEASE_FIELDS + ROOM_FIELDS if data.has("room") else LEASE_FIELDS
+	if data.has("guest_nights") or data.has("invitation_used") or data.has("drying_minutes"):
+		if not data.has("room"):
+			return false
+		keys = SAVE_FIELDS
 	if not data.has("room"):
 		for key in ROOM_FIELDS:
 			if data.has(key):
@@ -261,6 +352,13 @@ func restore(data: Dictionary) -> bool:
 	if (
 		data.has("room")
 		and (data.room < 0 or data.room >= ROOMS.size() or data.weather not in [0, 1, 2, 3, 4])
+	):
+		return false
+	if not is_finite(data.minute) or data.minute < START or data.minute > MIDNIGHT:
+		return false
+	if (
+		data.has("guest_nights")
+		and (data.guest_nights not in [0, 1, 2] or (data.guest_nights > 0 and not data.invitation_used))
 	):
 		return false
 	for key in keys:
@@ -286,11 +384,13 @@ func apply_delta(delta: Vector2i):
 func available(id: String) -> bool:
 	if decision or ending != "":
 		return false
+	if minute >= MIDNIGHT or minute + duration(id) > MIDNIGHT:
+		return false
 	if id in ["ask", "call", "trade", "join", "decline", "drain"]:
 		if carpet != Carpet.FLOODED:
 			return false
 		if id == "drain":
-			return helper and actions > 0
+			return helper
 		if helper:
 			return false
 		if room != 4:
@@ -304,6 +404,9 @@ func available(id: String) -> bool:
 				return not debt
 		return false
 	match id:
+		"visit_one", "visit_two":
+			var nights := 1 if id == "visit_one" else 2
+			return has_offer() and favors >= nights and (nights == 1 or day < 40)
 		"plugs":
 			return not plugs and money >= 3
 		"boxes":
@@ -325,22 +428,20 @@ func available(id: String) -> bool:
 		"restart":
 			return not ac and "ac" in used and agreed
 		"borrow":
-			return day < 40 and favors > 0 and actions > 0 and not "meal" in used
+			return day < 40 and favors > 0 and not "meal" in used
 		"packed", "extra":
-			return day < 40 and actions > 0 and not "meal" in used
+			return day < 40 and not "meal" in used
 		"fan":
 			return not fan and money >= FAN
 		"robot":
 			return not robot and money >= ROBOT
 		"pay":
 			return chores and money >= 10
-	if actions <= 0:
-		return false
 	match id:
 		"ac", "caught":
 			return not ac and "ac" not in used
 		"assist":
-			return available("ac") and favors > 0 and yoga
+			return available("ac") and favors > 0 and aunt_present()
 		"wash", "swap":
 			return not laundry
 		"perfect", "plunge":
@@ -350,7 +451,7 @@ func available(id: String) -> bool:
 		"meal":
 			return not "meal" in used
 		"clean":
-			return dirt > 0
+			return dirt > 0 and id not in used
 		"rest":
 			return not id in used
 	return false
@@ -359,33 +460,21 @@ func available(id: String) -> bool:
 func act(id: String) -> bool:
 	if not available(id):
 		return false
-	var spends := (
-		id
-		not in [
-			"pay",
-			"fan",
-			"robot",
-			"plugs",
-			"boxes",
-			"clip",
-			"tag",
-			"window",
-			"blind",
-			"off",
-			"agree",
-			"quiet",
-			"restart",
-			"ask",
-			"call",
-			"trade",
-			"join",
-			"decline"
-		]
-	)
-	var drying := ac and carpet == Carpet.DAMP
-	if spends:
-		actions -= 1
+	# Skip the time spent doing a chore before applying its result. Water can't
+	# start evaporating during the joint cleanup itself.
+	var minutes := duration(id)
+	if reaction and minutes > 0:
+		# A roommate can reach the switch while we're doing a long chore.
+		var remaining := maxf(0.0, minutes / CLOCK_RATE - (WALK_TIME - elapsed))
+		if advance(minutes / CLOCK_RATE) and reaction == 3:
+			advance(remaining)
+	tick(minutes)
 	match id:
+		"visit_one", "visit_two":
+			guest_nights = 1 if id == "visit_one" else 2
+			favors -= guest_nights
+			invitation_used = true
+			message = "室友  ·  凉席我铺好了，床头的风扇一人吹一半。"
 		"ask":
 			used.append(id)
 			helper = can_help
@@ -473,7 +562,7 @@ func act(id: String) -> bool:
 				apply_delta(COOL)
 			if id == "assist":
 				favors -= 1
-				message = "室友  ·  我问了她三个垃圾分类的问题。快开！"
+				message = "室友  ·  我问了她三个垃圾分类的问题。开好了吧？"
 			else:
 				message = "咔哒。客厅降到了 74°F。"
 			respond(randf())
@@ -508,6 +597,7 @@ func act(id: String) -> bool:
 					used.append("borrow")
 				message = "借到了一格。明早有大份早餐。" if id == "borrow" else "小份刚好塞进去！没占别人的位置。"
 		"clean":
+			used.append(id)
 			dirt = maxi(0, dirt - 35)
 			change(-2, 3)
 			message = "收拾完了。沙发底下竟然还有一把车钥匙。"
@@ -515,19 +605,20 @@ func act(id: String) -> bool:
 			used.append(id)
 			apply_delta(REST)
 			message = "戴上耳机。暂时忘了群里还有 37 条未读。"
-	if drying and spends:
-		carpet = Carpet.DRY
-		damp_nights = 0
-		record()
-		message = "地毯终于干了。水霉味散了，可以关机睡觉了。"
-		if room != 4:
-			message = "合租群  ·  地下室地毯干了，谢谢大家！"
-			respond(randf())
 	record()
+	return true
+
+
+func tick(minutes: float):
+	if minutes <= 0 or ending != "" or decision:
+		return
+	var before := minute
+	minute = minf(MIDNIGHT, minute + minutes)
+	var check_time := START + (180 if "shift" in used else 60)
 	if (
 		room == 4
-		and actions == (1 if "shift" in used else 2)
-		and spends
+		and before < check_time
+		and minute >= check_time
 		and not ac
 		and not silenced
 		and (day == 1 or randf() < 0.64)
@@ -536,7 +627,18 @@ func act(id: String) -> bool:
 		used.append("blower")
 		message = "楼上  ·  地毯还没干吧？我开冷气，你再忙一阵就能干。" if carpet == Carpet.DAMP else "楼上  ·  晒得像烤箱，空调我先开了哈。"
 		record()
-	return true
+		before = check_time
+	if ac and carpet == Carpet.DAMP:
+		drying_minutes += minute - before
+		if drying_minutes >= DRY_MINUTES:
+			drying_minutes = 0
+			carpet = Carpet.DRY
+			damp_nights = 0
+			message = "地毯终于干了。水霉味散了，可以关机睡觉了。"
+			if room != 4:
+				message = "合租群  ·  地下室地毯干了，谢谢大家！"
+				respond(randf())
+			record()
 
 
 func apply_weather(kind: int):
@@ -545,6 +647,7 @@ func apply_weather(kind: int):
 		dry_days += 1
 		return
 	dry_days = 0
+	drying_minutes = 0
 	if weather == 4:
 		carpet = Carpet.FLOODED
 		message = "暴雨灌进 B01，地毯泡水了。按 P 在群里找人帮忙。" if room == 4 else "B01  ·  水漫进屋里了，谁能搭把手？按 P 回复。"
@@ -568,7 +671,7 @@ func fatigue() -> int:
 
 
 func sleep_debit() -> int:
-	return maxi(0, fatigue() - EARLY * actions)
+	return maxi(0, fatigue() - maxi(0, floori((22 * 60 - minute) / 60.0)))
 
 
 func blower_cost() -> Vector2i:
@@ -578,10 +681,10 @@ func blower_cost() -> Vector2i:
 
 
 func heat_cost() -> int:
-	if ac or room == 4:
+	if ac or sleeping_room() == 4:
 		return 0
 	var loss := maxi(0, bedroom_temp() - 79)
-	return ceili(loss * 0.5) if fan or "cutoff" in used else loss
+	return ceili(loss * 0.5) if fan or guest_nights or "cutoff" in used else loss
 
 
 func tomorrow_dirt() -> int:
@@ -594,7 +697,7 @@ func night_terms() -> Dictionary:
 	var fatigue_loss := sleep_debit()
 	if fatigue_loss:
 		terms["疲劳"] = -Vector2i.ONE * fatigue_loss
-	if room == 4:
+	if sleeping_room() == 4:
 		if ac:
 			terms["冷气风机"] = Vector2i(-3, -3 if plugs else -9)
 		elif blower_cost() != Vector2i.ZERO:
@@ -604,7 +707,7 @@ func night_terms() -> Dictionary:
 	elif ac:
 		terms["制冷"] = Vector2i.ONE
 	elif heat_cost():
-		var label := "风扇后余热" if fan else "停机后余热" if "cutoff" in used else "闷热"
+		var label := "借宿风扇" if guest_nights else "风扇后余热" if fan else "停机后余热" if "cutoff" in used else "闷热"
 		terms[label] = -Vector2i.ONE * heat_cost()
 	if window_noise():
 		terms["邻居音乐"] = Vector2i(0, -3)
@@ -630,6 +733,13 @@ func sleep_night() -> void:
 	if reaction in [1, 2]:
 		advance(WALK_TIME)
 		return
+	if day == 1:
+		message = "我  ·  阿姨，屋里有点闷。今晚能开一会儿空调吗？"
+		if ac:
+			message = "我  ·  阿姨，今晚能让空调再开一会儿吗？"
+		record()
+		message = FIRST_REPLY
+		record()
 	var cost := night_cost()
 	change(cost.x, cost.y)
 	if ending != "":
@@ -645,6 +755,7 @@ func sleep_night() -> void:
 			helper = false
 			message = "B01  ·  我和隔壁一起把水清掉了。地毯还是潮的。"
 			record()
+	guest_nights = maxi(0, guest_nights - 1)
 	dirt = tomorrow_dirt()
 	score = hp + calm
 	if day == 40:
@@ -669,7 +780,8 @@ func next_day() -> void:
 	var tossed := stock and "safe" not in used and not away() and randf() < toss_percent() / 100.0
 	var breakfast := breakfast_gain()
 	day += 1
-	actions = 2 if debt else 3
+	minute = START + (120 if debt else 0)
+	drying_minutes = 0.0
 	var owed := debt
 	debt = false
 	used.clear()
@@ -686,10 +798,15 @@ func next_day() -> void:
 	wash_due = day % 6 == 2
 	chores = (day - 1) % 3 == 0
 	parking = randf() < 0.48
-	yoga = not away() and randf() < 0.74
+	aunt_home = not away() and randf() < 0.74
 	heat = randi_range(83, 89)
-	message = "阿姨  ·  今天在家练瑜伽。请大家轻一点。" if yoga else "阿姨  ·  出门买菜。窗户开着就好。"
-	if tension() > 0.5 and yoga:
+	message = {
+		"yoga": "阿姨  ·  今天在家练瑜伽。请大家轻一点。",
+		"kitchen": "阿姨  ·  我切了点西瓜，记得给别人留两块。",
+		"sweep": "阿姨  ·  沙发底下这只袜子，有人认领吗？",
+		"out": "阿姨  ·  出门买菜。窗户开着就好。"
+	}[activity()]
+	if tension() > 0.5 and aunt_present():
 		message = "阿姨  ·  @你  昨晚听到的声音，是你吗？"
 	if away():
 		message = TRIP_MESSAGE % (away_start + 7 - day)
@@ -712,7 +829,7 @@ func next_day() -> void:
 		message += BUDGET_MESSAGE
 	record()
 	if owed:
-		message = "昨晚说好了帮室友顶班，今天还剩两个时段。"
+		message = "今天替室友顶班，回到家已经六点了。"
 		record()
 	var kind := randi_range(0, 2)
 	if day == 2:
@@ -722,3 +839,6 @@ func next_day() -> void:
 	elif day > 5 and dry_days > 0 and randf() < 0.34:
 		kind = 4 if randf() < 0.38 else 3
 	apply_weather(kind)
+	if day == fan_day():
+		message = FAN_NEWS
+		record()

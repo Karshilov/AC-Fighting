@@ -14,6 +14,7 @@ func check(value: bool, message: String):
 
 func _initialize():
 	seed(862026)
+	test_clock_and_visits()
 	test_weather()
 	test_housing()
 	test_balance()
@@ -29,9 +30,9 @@ func _initialize():
 		a.warning() < early and a.tolerance() < tolerance and a.speed() < speed, "health and calm modifiers"
 	)
 	check(a.act("move") and a.money == 25 and a.favors == 2 and not a.act("move"), "parking")
-	check(a.act("fan") and a.money == 0 and a.actions == 2 and not a.act("pay"), "fan and no overdraft")
+	check(a.act("fan") and a.money == 0 and a.minute == 990 and not a.act("pay"), "fan and no overdraft")
 	check(a.act("assist") and a.ac and a.favors == 1 and not a.act("ac"), "assist")
-	check(a.act("plunge") and not a.chores and not a.act("rest"), "actions capped")
+	check(a.act("plunge") and not a.chores and a.act("rest") and not a.act("rest"), "one rest")
 	var b := Lease.new()
 	check(
 		b.restore(bytes_to_var(var_to_bytes(a.snapshot()))) and b.snapshot() == a.snapshot(),
@@ -40,7 +41,7 @@ func _initialize():
 	check(not b.restore({}), "reject truncated data")
 	b.advance(11.0)
 	b.sleep_night()
-	check(not b.ac and b.actions == 3 and b.day == 2 and b.fan, "carry inventory")
+	check(not b.ac and b.minute == Lease.START and b.day == 2 and b.fan, "carry inventory")
 	b = Lease.new()
 	var hot := b.night_cost()
 	b.fan = true
@@ -48,7 +49,7 @@ func _initialize():
 	b.dirt = 80
 	check(b.night_cost().x < hot.x, "dirty floor")
 	b.money = 100
-	check(b.act("robot") and b.act("pay") and b.actions == 3 and b.money == 35, "two free actions")
+	check(b.act("robot") and b.act("pay") and b.minute == Lease.START and b.money == 35, "two free actions")
 	b.sleep_night()
 	check(b.dirt == 80, "robot offsets a normal night's mess")
 	b.hp = 1
@@ -65,13 +66,13 @@ func _initialize():
 		check(a.day == day and a.ending == "", "unexpected end on %d" % day)
 		if a.away():
 			absent += 1
-			check(not a.yoga, "yoga during trip")
+			check(not a.aunt_home, "yoga during trip")
 		check(a.act("ac"), "cool down")
 		if a.chores:
 			check(a.act("perfect"), "toilet")
 		if a.dirt >= 30:
 			a.act("clean")
-		if a.actions > 0:
+		if a.available("meal"):
 			a.act("meal" if day == 40 else "extra")
 		if a.reaction in [1, 2]:
 			a.advance(11.0)
@@ -86,6 +87,88 @@ func _initialize():
 	check(a.ending == "四十夜 · 盛夏退房" and a.score == a.hp + a.calm, "40 day score")
 	print("Lease checks: ", checks, "  failures: ", failures)
 	quit(1 if failures else 0)
+
+
+func test_clock_and_visits():
+	var s := Lease.new()
+	check(s.clock_text() == "16:00" and s.activity() == "yoga", "move-in time")
+	s.tick(5.0 * Lease.CLOCK_RATE)
+	check(s.clock_text() == "16:10", "real time conversion")
+	s.tick(50)
+	check(s.activity() == "kitchen" and s.act("meal") and s.activity() == "sweep", "daily routine")
+	s.tick(60)
+	check(not s.daylight() and s.temperature(1) == 89, "sunset")
+	s.minute = 1395.5
+	check(not s.act("plunge") and s.minute == 1395.5, "reject overruns")
+	s.tick(999)
+	check(s.minute == Lease.MIDNIGHT and not s.act("pay"), "clock stops at midnight")
+	var interrupted := Lease.new()
+	interrupted.ac = true
+	interrupted.respond(0.0)
+	interrupted.act("meal")
+	check(
+		(
+			interrupted.incident
+			and not interrupted.ac
+			and interrupted.reaction == 0
+			and not interrupted.discovered
+		),
+		"cutoff during dinner"
+	)
+	var for_errands := Lease.new()
+	for_errands.day = 2
+	for_errands.away_start = 10
+	for_errands.tick(120.0)
+	check(
+		(
+			not for_errands.aunt_present()
+			and for_errands.activity() == "out"
+			and not for_errands.available("assist")
+		),
+		"out running errands"
+	)
+	for_errands.tick(60.0)
+	check(for_errands.aunt_present() and for_errands.activity() != "out", "back from errands")
+	var old := s.snapshot()
+	for name in Lease.VISIT_FIELDS:
+		old.erase(name)
+	old.erase("minute")
+	old.erase("aunt_home")
+	old.yoga = true
+	old.actions = 1
+	check(s.restore(old) and s.minute == 1280 and s.aunt_home, "pre-clock save migration")
+	for i in 5:
+		s = Lease.new()
+		s.move_in(i)
+		var host := s.fan_host()
+		check(i != host and not s.can_enter(host) and not s.act("visit_one"), "locked before offer")
+		s.day = s.fan_day()
+		s.chores = false
+		check(not s.act("visit_two"), "no favor overdraft")
+		s.favors = 2
+		s.apply_weather(4)
+		check(s.act("visit_two") and s.favors == 0 and not s.act("visit_one"), "stay booked once")
+		var resumed := Lease.new()
+		check(resumed.restore(s.snapshot()) and resumed.can_enter(host), "invitation restored")
+		check(
+			s.heat_cost() == ceili((s.bedroom_temp() - 79) / 2.0) and not s.night_terms().has("水霉味"),
+			"shared fan"
+		)
+		s.sleep_night()
+		check(s.guest_nights == 1 and s.can_enter(host) and s.carpet == Lease.Carpet.FLOODED, "second night")
+		s.sleep_night()
+		check(not s.can_enter(host) and not s.fan and not s.has_offer(), "invitation expires")
+	s = Lease.new()
+	s.apply_weather(3)
+	s.ac = true
+	s.tick(17.75)
+	s.ac = false
+	s.tick(80)
+	var copy := Lease.new()
+	check(copy.restore(s.snapshot()) and copy.drying_minutes == 17.75, "drying progress saved")
+	copy.ac = true
+	copy.tick(27.25)
+	check(copy.carpet == Lease.Carpet.DRY, "natural time dries the carpet")
 
 
 func test_housing():
@@ -128,7 +211,7 @@ func test_housing():
 	check(not first.restore(lease_only), "reject partial room state")
 	s = Lease.new()
 	s.move_in(4)
-	s.act("rest")
+	s.tick(60)
 	check(s.ac and s.discovered and s.reaction == 0, "basement role reversal")
 	var noisy := s.night_cost()
 	s.act("plugs")
@@ -168,15 +251,15 @@ func test_weather():
 	check(copy.restore(s.snapshot()) and copy.helper and copy.carpet == Lease.Carpet.FLOODED, "restore flood")
 	copy.sleep_night()
 	check(
-		copy.actions == 2 and copy.carpet == Lease.Carpet.FLOODED and copy.helper,
+		copy.minute == 1080 and copy.carpet == Lease.Carpet.FLOODED and copy.helper,
 		"AC alone cannot remove standing water"
 	)
 	check(s.act("drain") and s.carpet == Lease.Carpet.DAMP and not s.helper, "drain leaves damp")
 	check(s.act("rest") and s.carpet == Lease.Carpet.DRY, "day drying")
 	s.sleep_night()
-	check(s.actions == 2 and not s.debt, "repayment")
+	check(s.minute == 1080 and not s.debt, "repayment")
 	s.sleep_night()
-	check(s.day == 5 and s.actions == 3 and s.carpet == Lease.Carpet.FLOODED, "scheduled storm")
+	check(s.day == 5 and s.minute == Lease.START and s.carpet == Lease.Carpet.FLOODED, "scheduled storm")
 	check(s.act("swap") and s.promise, "laundry on storm day")
 	s = Lease.new()
 	s.move_in(4)
@@ -216,7 +299,7 @@ func test_balance():
 	)
 	s = Lease.new()
 	s.room = 4
-	s.act("rest")
+	s.tick(60)
 	check(s.ac and s.act("off") and s.blower_cost() == Vector2i(2, 4), "short daytime blast")
 	check(s.act("plugs") and s.blower_cost() == Vector2i(2, 1), "earplugs help with daytime blast")
 	s.ac = true
@@ -233,7 +316,7 @@ func test_balance():
 	s.dirt = 44
 	s.ac = true
 	s.chores = false
-	s.actions = 0
+	s.minute = Lease.MIDNIGHT
 	check(s.night_cost() == Vector2i.ZERO, "day one fatigue offsets cooling")
 	s.dirt = 45
 	check(s.night_cost() == Vector2i(-4, -2), "first dirt threshold")
@@ -264,7 +347,7 @@ func test_balance():
 	check(s.score == 200 and s.ending == "四十夜 · 盛夏退房", "perfect finish remains possible")
 	s = Lease.new()
 	s.day = 30
-	s.actions = 0
+	s.minute = Lease.MIDNIGHT
 	s.calm = 1
 	s.sleep_night()
 	check(s.ending == "群聊已静音" and not s.decision, "failed night takes precedence over moving out")
@@ -277,9 +360,9 @@ func test_sleep_contracts():
 		s.day = d
 		var fatigue := 1 if d < 8 else 2 if d < 21 else 3 if d < 31 else 5
 		var valid := true
-		for spare in 4:
-			s.actions = spare
-			valid = valid and s.sleep_debit() == maxi(0, fatigue - 2 * spare)
+		for spare in 9:
+			s.minute = Lease.MIDNIGHT - 60 * spare
+			valid = valid and s.sleep_debit() == maxi(0, fatigue - maxi(0, spare - 2))
 			if d < 8 or d >= 32:
 				continue
 			s.room = 4
@@ -312,6 +395,7 @@ func test_sleep_contracts():
 		Lease.REST.y == 4 and Lease.BREAKFAST.y <= 2 and Lease.LARGE_BREAKFAST.y <= 2,
 		"flooded-room recovery bounds"
 	)
+	check(Lease.MEAL.y == 1 and Lease.WASH.y == 2 and Lease.PERFECT.y == 2, "other flooded-room bounds")
 	for id in [
 		"ac",
 		"assist",
@@ -347,7 +431,10 @@ func test_sleep_contracts():
 		s.carpet = Lease.Carpet.FLOODED
 		var before := s.calm
 		var ok := s.act(id)
-		var bound := 3 * (3 - s.actions) + int(id == "rest")
+		var bound: int = (
+			{"clean": 3, "rest": 4, "wash": 2, "perfect": 2, "meal": 1, "extra": 1, "packed": 1, "borrow": 1}
+			. get(id, 0)
+		)
 		check(
 			ok and s.calm - before <= bound and (id != "rest" or not s.act("rest")),
 			"mood gain bound for " + id
@@ -383,14 +470,14 @@ func test_calendar():
 	var duties := 0
 	var interviews := 0
 	for day in range(1, 41):
-		turns += s.actions
+		turns += int(Lease.MIDNIGHT - s.minute)
 		duties += int(s.chores)
 		interviews += int(s.wash_due)
 		check(s.day == day and s.wash_due == (day % 6 == 2), "interview schedule day %d" % day)
 		if day < 40:
 			s.next_day()
 	check(
-		turns == 120 and duties == 14 and interviews == 7 and s.money == 80,
+		turns == 19200 and duties == 14 and interviews == 7 and s.money == 80,
 		"forty days of income, chores and time"
 	)
 	s = Lease.new()

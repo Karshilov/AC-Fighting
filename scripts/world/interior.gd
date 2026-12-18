@@ -20,6 +20,8 @@ var dynamic := {}
 var aunt: Node3D
 var head: Node3D
 var arms: Array[Node3D] = []
+var aunt_legs: Array[Node3D] = []
+var routine := preload("res://scripts/world/aunt_routine.gd").new()
 var lcd: Label3D
 var signs: Dictionary[Label3D, String] = {}
 var sun: DirectionalLight3D
@@ -194,10 +196,10 @@ func garden():
 		var y := (i % 4) * 0.53
 		cyl(Vector3(x, 0, -9), 0.22, 3, WOOD)
 		oval(Vector3(x, 1.2 + y, -9 - i % 2), Vector3(3.9, 2.5, 3.6), ["7fb861", "b2ce63", "459574"][i % 3])
-		oval(Vector3(x + 0.7, 0.42, -6), Vector3(2, 1.55, 2), "90c965")
+		oval(Vector3(x + 0.7, 0.42, -7.5), Vector3(2, 1.55, 2), "90c965")
 	box(Vector3(0, -0.35, -10), Vector3(40, 0.5, 13), "97c568")
 	for i in 12:
-		box(Vector3(i * 0.56 - 1, 0.5, -5.6), Vector3(0.48, 1.1, 0.06), "fff7d7")
+		box(Vector3(i * 0.56 - 1, 0.5, -7.15), Vector3(0.48, 1.1, 0.06), "fff7d7")
 
 
 func window(p: Vector3, w: float, rot := 0.0):
@@ -275,13 +277,14 @@ func living():
 		)
 	spot("ac", unit.position + Vector3(0, 0, 0.08))
 	var note := group(Vector3(-0.55, 1.98, 0.148))
+	dynamic.note = note
 	note.rotation.z = -0.08
 	box(Vector3.ZERO, Vector3(0.57, 0.32, 0.015), "ffe87e", note)
 	label3("请开窗 :)", Vector3(0, 0, 0.014), 0.089, DARK, note)
 	box(Vector3(0, 0.167, 0.014), Vector3(0.18, 0.065, 0.008), "f2bc81", note)
 	plant(Vector3(-1.32, 0, 0.56), 0.68)
-	shadow(Vector3(2.76, 0, -2.72), 4.6, 1.78)
-	var sofa := group(Vector3(2.72, 0, -2.87))
+	shadow(Vector3(2.76, 0, -4.52), 4.6, 1.78)
+	var sofa := group(Vector3(2.72, 0, -4.67))
 	plan.place("sofa", sofa)
 	for x in [-1.4, 1.4]:
 		for z in [-0.45, 0.45]:
@@ -297,8 +300,8 @@ func living():
 			Vector3(1.11 * side, 0.94, 0.13), Vector3(0.55, 0.55, 0.27), GOLD if side == 1 else PEACH, sofa
 		)
 		pillow.rotation = Vector3(-0.24, 0.22 * side, 0.29 * side)
-	plant(Vector3(4.48, 0, -1.6), 1.35)
-	var lamp := group(Vector3(0.48, 0, -3.12))
+	plant(Vector3(4.91, 0, -3.96), 1.35)
+	var lamp := group(Vector3(0.48, 0, -4.92))
 	plan.place("lamp", lamp)
 	cyl(Vector3(0, 0.06, 0), 0.28, 0.1, DARK, lamp)
 	cyl(Vector3(0, 1, 0), 0.04, 2, OAK, lamp)
@@ -311,13 +314,13 @@ func living():
 	box(Vector3(2.05, 0.071, -0.68), Vector3(2.04, 0.012, 0.83), "d486ae")
 	rod(Vector3(3.18, 0.14, -1.14), Vector3(3.18, 0.14, -0.22), 0.102, "b16297")
 	make_aunt()
+	routine.build(self)
 	# A broom, leaning against the wall of the bathroom.
 	rod(Vector3(2.22, 0.16, 1.58), Vector3(2.55, 1.63, 1.73), 0.046, OAK)
 	box(Vector3(2.22, 0.14, 1.58), Vector3(0.52, 0.25, 0.19), GOLD)
 	box(Vector3(2.22, 0.27, 1.58), Vector3(0.56, 0.095, 0.21), PEACH)
 	spot("clean", Vector3(2.41, 1, 1.65))
-	label3("清  洁", Vector3(2.84, 1.51, 1.82), 0.12, BLUE).rotation.y = PI
-	picture(Vector3(7.89, 1.8, 0.05), 1.65, -PI / 2)
+	picture(Vector3(10.88, 1.8, 1.8), 1.65, -PI / 2)
 
 
 func make_aunt():
@@ -330,10 +333,12 @@ func make_aunt():
 		var hip := Vector3(0.11 * side, 0.79, 0)
 		var knee := Vector3(0.36 * side, 0.45, 0.09)
 		var foot := Vector3(0.57 * side, 0.09, 0)
-		rod(hip, knee, 0.119, "554569", aunt)
-		oval(knee, Vector3.ONE * 0.23, "554569", aunt)
-		rod(knee, foot, 0.1, "554569", aunt)
-		oval(foot + Vector3(0, -0.035, 0.05), Vector3(0.2, 0.12, 0.33), skin, aunt)
+		var leg := group(hip, aunt)
+		aunt_legs.append(leg)
+		rod(Vector3.ZERO, knee - hip, 0.119, "554569", leg)
+		oval(knee - hip, Vector3.ONE * 0.23, "554569", leg)
+		rod(knee - hip, foot - hip, 0.1, "554569", leg)
+		oval(foot - hip + Vector3(0, -0.035, 0.05), Vector3(0.2, 0.12, 0.33), skin, leg)
 		var arm := group(Vector3(side * 0.204, 1.22, 0), aunt)
 		arms.append(arm)
 		rod(Vector3.ZERO, Vector3(0.59 * side, 0, 0), 0.074, skin, arm)
@@ -365,23 +370,23 @@ func make_aunt():
 
 
 func kitchen():
-	box(Vector3(-3.24, 0.46, -3.48), Vector3(3.28, 0.92, 0.87), GREEN, self, true)
-	var counter := box(Vector3(-3.24, 0.98, -3.48), Vector3(3.38, 0.12, 0.99), TRIM)
+	box(Vector3(-3.24, 0.46, -5.48), Vector3(3.28, 0.92, 0.87), GREEN, self, true)
+	var counter := box(Vector3(-3.24, 0.98, -5.48), Vector3(3.38, 0.12, 0.99), TRIM)
 	plan.place("kitchen", counter)
 	for i in 4:
 		var x := -4.43 + i * 0.8
-		box(Vector3(x, 0.51, -3.03), Vector3(0.775, 0.73, 0.045), "96c7a6")
-		box(Vector3(x, 2.3, -3.61), Vector3(0.78, 0.87, 0.52), OAK)
-		box(Vector3(x, 2.3, -3.33), Vector3(0.72, 0.78, 0.055), CREAM)
+		box(Vector3(x, 0.51, -5.03), Vector3(0.775, 0.73, 0.045), "96c7a6")
+		box(Vector3(x, 2.3, -5.61), Vector3(0.78, 0.87, 0.52), OAK)
+		box(Vector3(x, 2.3, -5.33), Vector3(0.72, 0.78, 0.055), CREAM)
 		for y in [0.77, 2.04]:
-			box(Vector3(x, y, -2.98 if y < 1 else -3.27), Vector3(0.22, 0.035, 0.045), DARK)
-	box(Vector3(-3.65, 1.045, -3.49), Vector3(1.08, 0.04, 0.58), "63909b")
-	rod(Vector3(-3.6, 1.05, -3.82), Vector3(-3.6, 1.49, -3.82), 0.035, BLUE)
-	rod(Vector3(-3.6, 1.49, -3.82), Vector3(-3.6, 1.49, -3.48), 0.035, BLUE)
+			box(Vector3(x, y, -4.98 if y < 1 else -5.27), Vector3(0.22, 0.035, 0.045), DARK)
+	box(Vector3(-3.65, 1.045, -5.49), Vector3(1.08, 0.04, 0.58), "63909b")
+	rod(Vector3(-3.6, 1.05, -5.82), Vector3(-3.6, 1.49, -5.82), 0.035, BLUE)
+	rod(Vector3(-3.6, 1.49, -5.82), Vector3(-3.6, 1.49, -5.48), 0.035, BLUE)
 	for i in 5:
-		cyl(Vector3(-2.61, 1.07 + i * 0.036, -3.42), 0.24, 0.032, CREAM)
-	plant(Vector3(-2.03, 1.04, -3.43), 0.49)
-	var fridge := group(Vector3(-0.84, 0, -3.31))
+		cyl(Vector3(-2.61, 1.07 + i * 0.036, -5.42), 0.24, 0.032, CREAM)
+	plant(Vector3(-2.03, 1.04, -5.43), 0.49)
+	var fridge := group(Vector3(-0.84, 0, -5.31))
 	plan.place("fridge", fridge)
 	box(Vector3(0, 1.1, 0), Vector3(1.23, 2.2, 1.07), "e04e3e", fridge, true)
 	for y in [0.72, 1.82]:
@@ -396,8 +401,8 @@ func kitchen():
 			[GREEN, GOLD, CREAM][i],
 			fridge
 		)
-	spot("meal", Vector3(-0.84, 1.4, -2.61))
-	meal = group(Vector3(-0.84, 2.21, -3.32))
+	spot("meal", Vector3(-0.84, 1.4, -4.61))
+	meal = group(Vector3(-0.84, 2.21, -5.32))
 	box(Vector3(0, 0.08, 0), Vector3(0.42, 0.16, 0.37), CREAM, meal)
 	box(Vector3(0, 0.16, 0), Vector3(0.44, 0.04, 0.39), GOLD, meal)
 	picture(Vector3(-5.47, 1.68, -1.32), 1.4, PI / 2)
@@ -412,7 +417,6 @@ func kitchen():
 			Vector3.ONE * 0.18,
 			[GOLD, PEACH][i % 2]
 		)
-	label3("厨  房", Vector3(-3.03, 2.97, -3.85), 0.19, BLUE)
 
 
 func make_fan():
@@ -456,7 +460,6 @@ func bathroom(level: int):
 	oval(Vector3(3.25, 1, 4.91), Vector3(1.37, 0.21, 0.77), CREAM, room)
 	box(Vector3(3.25, 1.8, 5.37), Vector3(1.44, 1.22, 0.06), OAK, room)
 	box(Vector3(3.25, 1.8, 5.32), Vector3(1.34, 1.12, 0.06), "abd7da", room)
-	label3("卫生间", Vector3(1.63, 2.79, 2.68), 0.158, BLUE, room).rotation.y = -PI / 2
 
 
 func entrance():
@@ -467,8 +470,7 @@ func entrance():
 		box(Vector3(x, 1.2, 0), Vector3(0.13, 2.4, 0.13), WOOD, g)
 	box(Vector3(0, 2.4, 0), Vector3(1.62, 0.16, 0.14), WOOD, g)
 	box(Vector3(0, 0.61, 0), Vector3(1.47, 1.22, 0.085), BLUE, g)
-	box(Vector3(0, 1.46, 0), Vector3(0.76, 0.21, 0.04), CREAM, g)
-	label3("车   道", Vector3(0, 1.46, 0.037), 0.128, DARK, g)
+	box(Vector3(0, 1.46, 0), Vector3(0.76, 0.1, 0.04), GOLD, g)
 	oval(Vector3(0.51, 1.07, 0.096), Vector3.ONE * 0.136, GOLD, g)
 	spot("drive", Vector3(-0.4, 1.44, 9.77))
 	box(Vector3(0, -0.06, 16.5), Vector3(12, 0.09, 14), "acada1")
@@ -508,26 +510,20 @@ func sync(state):
 	dynamic.fan.visible = state.fan
 	dynamic.car.position.x = -0.36 if state.parking else 2.1
 	robot.visible = state.robot
-	aunt.visible = state.yoga
-	aunt.process_mode = Node.PROCESS_MODE_INHERIT if state.yoga else Node.PROCESS_MODE_DISABLED
+	dynamic.note.visible = state.day > 1
+	routine.set_activity(self, state.activity())
 	meal.visible = state.stock
 	for i in mess.size():
 		mess[i].visible = state.dirt >= (i + 1) * 10
 	var tense: float = state.tension()
 	env.ambient_light_color = Color("ffefe7").lerp(Color("97a6d7"), tense)
 	env.ambient_light_energy = 0.64 - tense * 0.24
-	sun.light_energy = (1.15 if state.actions > 1 else 0.92) - tense * 0.72
+	sun.light_energy = (1.15 if state.daylight() else 0.92) - tense * 0.72
 	base_light.light_color = Color("ffe3c3").lerp(Color("9ab9d4"), tense)
 
 
 func animate(time: float, watch: bool, alert: bool, tense: float, dt: float):
-	if aunt.visible:
-		var turn := -0.6 if watch else (0.06 if alert else 0.54)
-		head.rotation.y = lerp_angle(head.rotation.y, turn, minf(1, dt * (7 + tense * 10)))
-		head.rotation.z = sin(time * 1.2) * 0.06 + (0.16 * tense if watch else 0.0)
-		head.position.y = 1.63 + sin(time * 2) * 0.018
-		arms[0].rotation.z = -0.52 - 0.42 * sin(time * 1.45)
-		arms[1].rotation.z = -arms[0].rotation.z
+	routine.animate(self, time, watch, alert, tense, dt)
 	if dynamic.fan.visible:
 		fan_blades.rotation.z += 8 * dt
 	if robot.visible:

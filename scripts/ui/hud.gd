@@ -16,6 +16,7 @@ const WARM := Color("ffae66")
 const WEATHER_ICONS := ["wind", "sun", "music", "rain", "storm"]
 const MENU_ICONS := {
 	"rooms": "key",
+	"knock": "chat",
 	"window": "wind",
 	"phone": "chat",
 	"leak": "drop",
@@ -52,6 +53,8 @@ const BUTTON_ICONS := {
 	"pack": "box",
 	"borrow": "favor",
 	"sleep": "moon",
+	"visit_one": "fan",
+	"visit_two": "fan",
 	"rest": "music",
 	"move": "car",
 	"pay": "coin",
@@ -228,7 +231,18 @@ func button(rect: Rect2, title: String, id: String, enabled := true, primary := 
 			icon("coin", right - 27, p.y + 25, 25)
 			txt(right + 12, p.y + 32, detail, 18, SUN if enabled else Color("98482c"), true, true)
 	else:
-		txt(tx, p.y + 32, title, 20, text_color, false, false, rect.end.x - tx - 55)
+		var cost: int = game.state.duration({"minigame": "plunge", "pack": "packed"}.get(id, id))
+		txt(tx, p.y + 32, title, 20, text_color, false, false, rect.end.x - tx - (158 if cost else 55))
+		if cost:
+			txt(
+				rect.end.x - 98,
+				p.y + 32,
+				Lang.t("%d 分钟") % cost,
+				17,
+				SEA if enabled else text_color,
+				true,
+				true
+			)
 	if selected:
 		icon("check", rect.end.x - 31, p.y + 25, 32)
 	elif enabled:
@@ -276,8 +290,10 @@ func overnight_meter(id: String, label: String, value: int, change: int) -> Arra
 
 func bed_receipt(s, cost: Vector2i) -> Array:
 	var result: Array = [
-		Lang.t("合租疲劳 %d 点，早睡抵 %d 点。每留 1 时段最多抵 %d 点。") % [s.fatigue(), s.fatigue() - s.sleep_debit(), s.EARLY]
+		Lang.t("合租疲劳 %d 点，早睡抵 %d 点。比 22:00 每早睡一小时抵一点。") % [s.fatigue(), s.fatigue() - s.sleep_debit()]
 	]
+	if s.guest_nights:
+		result.append(Lang.t("今晚睡在 %s，和室友共用风扇。") % Lang.t(s.ROOMS[s.sleeping_room()]))
 	var details: Array[String] = []
 	var terms: Dictionary = s.night_terms()
 	for name_ in terms:
@@ -300,7 +316,7 @@ func bed_receipt(s, cost: Vector2i) -> Array:
 		if s.carpet == s.Carpet.FLOODED:
 			result.append(Lang.t("积水还在。按 P 找人搭手，再来地毯旁清理。"))
 		elif s.carpet == s.Carpet.DAMP:
-			result.append(Lang.t("冷气开到明早，地毯就干了。") if s.ac else Lang.t("开空调后再做一件事，地毯就能干。"))
+			result.append(Lang.t("冷气开到明早，地毯就干了。") if s.ac else Lang.t("开空调累计 45 分钟，地毯就能干。"))
 		elif "blower" in s.used and not s.ac:
 			result.append(Lang.t("白天被风机吵醒了。明天可以提前在群里商量。"))
 	if s.day < 40:
@@ -316,7 +332,7 @@ func bed_receipt(s, cost: Vector2i) -> Array:
 			if not safe and s.calm + cost.y <= s.TOSS_PENALTY:
 				result.append(Lang.t("注意！如果早餐被扔，心态会归零。"))
 		if s.debt:
-			result.append(Lang.t("明早替室友顶班，明天只有 2 个时段。"))
+			result.append(Lang.t("明天替班，18:00 才能回家。"))
 	return result
 
 
@@ -391,6 +407,34 @@ func refresh():
 					)
 				)
 			options.append([Lang.t("离开窗边"), "play"])
+		"knock":
+			var i: int = game.house.people.answering
+			heading = Lang.t(s.ROOMS[i]) + "    /    " + Lang.t(s.NEIGHBORS[i])
+			if s.has_offer() and i == s.fan_host():
+				lines = [Lang.t("风扇到了！凉席铺在这儿，要不要凑合一两晚？"), Lang.t("每晚 1 人情。只能约一次，今晚开始。")]
+				options = [
+					[Lang.t("借住一晚"), "visit_one", s.available("visit_one")],
+					[Lang.t("借住两晚"), "visit_two", s.available("visit_two")]
+				]
+			elif i == 4 and (s.discovered or s.carpet == s.Carpet.FLOODED):
+				lines = [Lang.t("怎么啦？在门口说就行。")]
+				if s.carpet == s.Carpet.FLOODED:
+					options.append([Lang.t("暴雨积水，查看求助"), "leak"])
+				if s.discovered:
+					options.append([Lang.t("聊聊空调"), "tenant"])
+			else:
+				lines = [
+					Lang.t(
+						[
+							"正给花换盆呢，手上全是土。晚点聊？",
+							"这段还差两个小节，等我练完！",
+							"画还没干，可别蹭到衣服上。",
+							"刚关灯看星星呢，明天聊吧。",
+							"我在录音，等我录完这条。"
+						][i]
+					)
+				]
+			options.append([Lang.t("晚点再聊"), "play"])
 		"phone":
 			heading = Lang.t("北郊温馨大家庭   /   群聊")
 			lines = [
@@ -400,7 +444,11 @@ func refresh():
 					+ (Lang.t("    /    明早面试，记得洗衬衫") if s.wash_due else "")
 				)
 			]
-			for entry in s.history.slice(maxi(0, s.history.size() - 4)):
+			if s.has_offer():
+				lines.append(Lang.t("借宿  ·  去 %s 敲门，问问能不能一起吹风扇。") % Lang.t(s.ROOMS[s.fan_host()]))
+			elif s.guest_nights:
+				lines.append(Lang.t("借宿  ·  %s，还能住 %d 晚。") % [Lang.t(s.ROOMS[s.fan_host()]), s.guest_nights])
+			for entry in s.history.slice(maxi(0, s.history.size() - 3)):
 				lines.append(Lang.history(entry))
 			if s.carpet != s.Carpet.DRY:
 				options.append(
@@ -433,24 +481,24 @@ func refresh():
 					if game.screen == "carpet":
 						options.append(
 							[
-								Lang.t("一起清积水     1 时段") + (Lang.t("，获得 1 人情") if s.room != 4 else ""),
+								Lang.t("一起清积水") + (Lang.t("，获得 1 人情") if s.room != 4 else ""),
 								"drain",
 								s.available("drain")
 							]
 						)
 				elif s.room == 4:
-					lines.append(Lang.t("你有 %d 次人情。也可以替别人顶班，明天少 1 时段。") % s.favors)
+					lines.append(Lang.t("你有 %d 次人情。也可以替别人顶班，明天晚回家两小时。") % s.favors)
 					options = [
 						[Lang.t("在群里问谁有空     免费"), "ask", s.available("ask")],
 						[Lang.t("请室友来帮忙     1 人情"), "call", s.available("call")],
-						[Lang.t("答应明早替班     明天 −1 时段"), "trade", s.available("trade")]
+						[Lang.t("答应明早替班     明天 18:00 回家"), "trade", s.available("trade")]
 					]
 				elif "decline" not in s.used:
 					options = [[Lang.t("我去帮忙     清完 +1 人情"), "join"], [Lang.t("今天来不了"), "decline"]]
 				else:
 					lines.append(Lang.t("B01 正在联系其他室友。"))
 			else:
-				lines.append(Lang.t("保持冷气开着，再做一件花时段的事，或开着过夜。"))
+				lines.append(Lang.t("还要开 %d 分钟冷气，或开着过夜。") % ceili(s.DRY_MINUTES - s.drying_minutes))
 				lines.append(Lang.t("趁睡前吹干，就能早点关机。小风扇和开窗不管用。"))
 			options.append([Lang.t("回到屋里"), "play"])
 		"tenant":
@@ -480,12 +528,8 @@ func refresh():
 				Lang.t("室友想请你收衣服。作为交换，他帮你洗衬衫。")
 			]
 			options = [
-				[
-					Lang.t("自己洗     ") + delta_label(s.WASH) + Lang.t("     /   1 时段"),
-					"wash",
-					s.available("wash")
-				],
-				[Lang.t("互相帮忙     明天 +1 人情    /   1 时段"), "swap", s.available("swap")],
+				[Lang.t("自己洗     ") + delta_label(s.WASH), "wash", s.available("wash")],
+				[Lang.t("互相帮忙     明天 +1 人情"), "swap", s.available("swap")],
 				[Lang.t("先放着"), "play"]
 			]
 		"settings":
@@ -513,10 +557,10 @@ func refresh():
 		"manual":
 			heading = Lang.t("合租手册   /   第 %d 天") % s.day
 			lines = [
-				Lang.t("自由走动不花时段。大多数事情每天只能做一次。"),
+				Lang.t("16:00 回家。现实 5 秒过 10 分钟，地图和菜单暂停。"),
 				Lang.t("健康影响脚步和预警，心态决定疏通绿区。"),
 				Lang.t("任一项归零就得提前退房。"),
-				Lang.t("每天通常有 3 个时段。早睡能抵疲劳，按 E 在床边预览。"),
+				Lang.t("午夜自动入睡。早睡能抵疲劳，床边按 E 可预览。"),
 				Lang.t("一楼温控器影响全屋。晴天下午二楼最晒。"),
 				Lang.t("第 30 晚可以搬走，住满 40 晚有额外结局。"),
 				Lang.t("WASD 移动    E 互动    Tab 地图    P 群聊    B 购物")
@@ -525,7 +569,7 @@ func refresh():
 		"shop":
 			heading = Lang.t("室友代购")
 			lines = [
-				Lang.t("购物不花时段。每周收到 $12，帮室友挪车赚 $5。"),
+				Lang.t("购物随时都行。每周收到 $12，帮室友挪车赚 $5。"),
 				Lang.t("风扇和停机余凉都能减半热损耗，不能叠加。"),
 				Lang.t("机器人每晚清理 %d 点脏乱。阿姨出门旅行时仍要打扫。") % s.ROBOT_POWER
 			]
@@ -554,8 +598,8 @@ func refresh():
 				Lang.t("没处理就睡觉，群里的催促会让心态 -10。")
 			]
 			options = [
-				[Lang.t("拿起马桶塞     1 时段"), "minigame", s.available("plunge")],
-				[Lang.t("转给阿姨 $10     不花时段"), "pay", s.available("pay")],
+				[Lang.t("拿起马桶塞"), "minigame", s.available("plunge")],
+				[Lang.t("转给阿姨 $10"), "pay", s.available("pay")],
 				[Lang.t("先撤"), "play"]
 			]
 		"bed":
@@ -575,16 +619,12 @@ func refresh():
 			lines = bed_receipt(s, cost)
 			var sleep_text := Lang.t("睡到明天") if s.day not in [30, 40] else Lang.t("睡觉并结算租约")
 			if s.reaction in [1, 2]:
-				sleep_text = Lang.t("听听客厅的动静     不花时段")
+				sleep_text = Lang.t("听听客厅的动静")
 			elif s.hp + cost.x <= 0 or s.calm + cost.y <= 0:
 				sleep_text = Lang.t("仍然入睡     将提前退租")
 			options = [
 				[sleep_text, "sleep"],
-				[
-					Lang.t("听歌休息     ") + delta_label(s.REST) + Lang.t("     1 时段"),
-					"rest",
-					s.available("rest")
-				],
+				[Lang.t("听歌休息     ") + delta_label(s.REST), "rest", s.available("rest")],
 				[Lang.t("先起来"), "play"]
 			]
 		"meal":
@@ -608,10 +648,10 @@ func refresh():
 				)
 			else:
 				lines.append(Lang.t("今晚就退房，不用再留早餐了。"))
-			options = [[Lang.t("只吃这顿     1 时段"), "meal", s.available("meal")]]
+			options = [[Lang.t("只吃这顿"), "meal", s.available("meal")]]
 			if s.day < 40:
-				options.append([Lang.t("再装一份，试着放进冰箱     1 时段"), "pack", s.available("extra")])
-				options.append([Lang.t("借格子放大份     1 人情和 1 时段"), "borrow", s.available("borrow")])
+				options.append([Lang.t("再装一份，试着放进冰箱"), "pack", s.available("extra")])
+				options.append([Lang.t("借格子放大份     1 人情"), "borrow", s.available("borrow")])
 				options.append([Lang.t("给饭盒贴上名字     免费"), "tag", s.available("tag")])
 			options.append([Lang.t("关上冰箱"), "play"])
 		"drive":
@@ -622,7 +662,7 @@ func refresh():
 				["favor", Lang.t("人情"), "+1", LILAC]
 			]
 			lines = [Lang.t("室友  ·  哥们，能把车往前开两米吗？"), Lang.t("在温控器前按 Q 可以用人情换掩护。")]
-			options = [[Lang.t("拿钥匙     1 时段"), "move", s.available("move")], [Lang.t("假装没看见"), "play"]]
+			options = [[Lang.t("拿钥匙"), "move", s.available("move")], [Lang.t("假装没看见"), "play"]]
 		"clean":
 			heading = Lang.t("打扫客厅")
 			stats = [
@@ -631,13 +671,13 @@ func refresh():
 				["happy", Lang.t("心态"), "+3", MINT]
 			]
 			lines = [Lang.t("一扫能清掉 35 点脏乱，达到 45 就会影响休息。"), Lang.t("按现在的状态，明早脏乱会变成 %d。") % s.tomorrow_dirt()]
-			options = [[Lang.t("打扫客厅     1 时段"), "clean", s.available("clean")], [Lang.t("放回原位"), "play"]]
+			options = [[Lang.t("打扫客厅"), "clean", s.available("clean")], [Lang.t("放回原位"), "play"]]
 		"choice":
 			heading = Lang.t("第 30 夜   /   钥匙可以还了")
 			lines = [
 				Lang.t("你已经可以自由搬走。再住十天，也许能看到不一样的夏天。"),
 				Lang.t("今晚的分数   %d / 200。留下后，新的结算会取代它。") % s.score,
-				Lang.t("第 31 天起，每晚合租疲劳升到 5 点。可以留时段早睡。")
+				Lang.t("第 31 天起，每晚合租疲劳升到 5 点。早点睡能抵消疲劳。")
 			]
 			options = [[Lang.t("再住十天"), "stay"], [Lang.t("现在退房，保留分数"), "leave"]]
 		"ending":
@@ -708,13 +748,15 @@ func title():
 
 
 func modal():
-	draw_rect(Rect2(Vector2.ZERO, size), Color("09233298"))
+	draw_rect(Rect2(Vector2.ZERO, size), Color("09233222") if game.screen == "knock" else Color("09233298"))
 	var summary_h := 0 if stats.is_empty() else 84
 	var fixed_height := 158.0 + options.size() * 61 + summary_h
 	var spacing := minf(34.0, (size.y - fixed_height - 20) / maxi(1, lines.size()))
 	var h := fixed_height + lines.size() * spacing
 	var x := roundf((size.x - 680) / 2)
 	var y := roundf((size.y - h) / 2)
+	if game.screen == "knock":
+		y = size.y - h - 22
 	panel(Rect2(x, y, 680, h), MILK, 27)
 	block(Rect2(x + 2, y + 2, 676, 87), INK, 24)
 	draw_rect(Rect2(x + 2, y + 55, 676, 34), INK)
@@ -722,7 +764,11 @@ func modal():
 	draw_circle(Vector2(x + 53, y + 45), 29, MILK, true, -1, true)
 	icon(MENU_ICONS.get(game.screen, "home"), x + 53, y + 45, 46)
 	var title_size := 29 if heading.length() < 19 else 25
-	txt(x + 101, y + 55, heading, title_size, MILK, false, true, 447)
+	var timed: bool = game.screen in ["wc", "bed", "drive", "clean", "wash", "meal", "carpet", "leak"]
+	txt(x + 101, y + 55, heading, title_size, MILK, false, true, 366 if timed else 414)
+	if timed:
+		icon("time", x + 501, y + 44, 29)
+		txt(x + 550, y + 52, game.state.clock_text(), 20, SUN, true, true)
 	if game.screen == "shop":
 		block(Rect2(x + 509, y + 24, 141, 42), OUTLINE, 21)
 		icon("coin", x + 538, y + 45, 34)
@@ -814,9 +860,8 @@ func status():
 	meter(105, Lang.t("健康"), s.hp, RED, "heart")
 	meter(146, Lang.t("心态"), s.calm, MINT, "happy" if s.calm > 30 else "worry")
 	panel(Rect2(23, 184, 337, 47), PANEL, 20)
-	txt(41, 214, Lang.t("时段"), 17, MILK, false, false, 39)
-	for i in 3:
-		icon("bolt", 92 + 24 * i, 207, 29, 1.0 if s.actions > i else 0.20)
+	icon("time", 54, 207, 32)
+	txt(111, 215, s.clock_text(), 23, RED if s.hour() >= 23 else SUN, true, true)
 	draw_line(Vector2(165, 195), Vector2(165, 220), Color("57777b"), 1)
 	icon("coin", 191, 207, 32)
 	txt(213, 215, "$%d" % s.money, 20, SUN, false, true)
@@ -840,8 +885,14 @@ func status():
 	txt(left + 48, 55, title_text, 18)
 	var cut := left + place_len + 65
 	draw_line(Vector2(cut, 36), Vector2(cut, 60), Color("526f79"), 2)
-	icon("moon" if s.actions <= 1 else "sun", cut + 28, 48, 28)
-	txt(cut + 48, 55, [Lang.t("夜里"), Lang.t("睡前"), Lang.t("傍晚"), Lang.t("白天")][s.actions], 18, SUN)
+	icon("moon" if not s.daylight() else "sun", cut + 28, 48, 28)
+	txt(
+		cut + 48,
+		55,
+		Lang.t("夜里") if s.hour() >= 21 else Lang.t("傍晚") if s.hour() >= 18 else Lang.t("白天"),
+		18,
+		SUN
+	)
 	var weather_x := cut + (157 if Lang.english else 109)
 	icon(WEATHER_ICONS[s.weather], weather_x, 48, 28)
 	txt(weather_x + 19, 55, weather, 18, SKY if s.weather != 1 else WARM)
@@ -853,7 +904,7 @@ func status():
 func checklist():
 	var s = game.state
 	var x := size.x - 265
-	panel(Rect2(x, 27, 241, 202), MILK, 21)
+	panel(Rect2(x, 27, 241, 167), MILK, 21)
 	block(Rect2(x + 2, 29, 237, 48), Color("ffde80"), 18)
 	draw_rect(Rect2(x + 2, 56, 237, 21), Color("ffde80"))
 	draw_set_transform(Vector2(x + 173, 28), 0.115)
@@ -879,32 +930,21 @@ func checklist():
 		else:
 			icon("check", x + 204, y, 25)
 	draw_dashed_line(Vector2(x + 15, 152), Vector2(x + 226, 152), Color("d4c6a6"), 1.5, 5)
-	icon("aunt", x + 28, 172, 32)
-	txt(
-		x + 54,
-		179,
-		Lang.t("阿姨在澳洲") if s.away() else (Lang.t("客厅瑜伽中") if s.yoga else Lang.t("阿姨出门了")),
-		17,
-		SEA,
-		false,
-		false,
-		182
-	)
-	icon("dust", x + 28, 207, 30)
-	txt(x + 54, 213, Lang.t("脏乱"), 17, INK, false, false, 44)
+	icon("dust", x + 28, 172, 30)
+	txt(x + 54, 178, Lang.t("脏乱"), 17, INK, false, false, 44)
 	var dirt_tint := Color("ce8945") if s.dirt < 45 else Color("d44a37")
-	block(Rect2(x + 101, 202, 76, 10), Color("e4dac2"), 5)
+	block(Rect2(x + 101, 167, 76, 10), Color("e4dac2"), 5)
 	if s.dirt:
-		block(Rect2(x + 101, 202, 0.76 * s.dirt, 10), dirt_tint, 5)
-	txt(x + 205, 214, str(s.dirt), 19, Color("985327") if s.dirt < 45 else Color("bf352b"), true, true)
+		block(Rect2(x + 101, 167, 0.76 * s.dirt, 10), dirt_tint, 5)
+	txt(x + 205, 179, str(s.dirt), 19, Color("985327") if s.dirt < 45 else Color("bf352b"), true, true)
 	if s.carpet != s.Carpet.DRY:
-		panel(Rect2(x, 242, 241, 46), Color("214760"), 19)
+		panel(Rect2(x, 207, 241, 46), Color("214760"), 19)
 		var status_text := (
 			Lang.t("地毯潮湿") if s.carpet == s.Carpet.DAMP else (Lang.t("两人到齐") if s.helper else Lang.t("地面积水"))
 		)
-		icon("drop", x + 26, 265, 31)
-		txt(x + 48, 271, "B01  ·  " + status_text, 17, SKY)
-		cap(x + 192, 264, "P", 31)
+		icon("drop", x + 26, 230, 31)
+		txt(x + 48, 236, "B01  ·  " + status_text, 17, SKY)
+		cap(x + 192, 229, "P", 31)
 
 
 func play():
@@ -920,8 +960,6 @@ func play():
 		block(Rect2(p.x + 10, p.y + 8, 36, 36), INK, 17)
 		txt(p.x + 28, p.y + 34, "E", 21, MILK, true, true)
 		txt(p.x + 58, p.y + 34, label, 21, INK)
-	if game.focus == "ac" and (game.watching or game.alert):
-		banner(Lang.t("她正看着这边") if game.watching else Lang.t("瑜伽垫响了…"), size.y * 0.34, RED)
 	if game.message_time > 0:
 		message(Lang.message(s.message))
 	var x := 25.0
@@ -940,8 +978,8 @@ func play():
 		x += item[2] + 8
 		txt(x, y + 6, item[1], 17, MILK, false, false, 51)
 		x += 56
-	if s.actions == 0 and game.hint_time <= 0:
-		banner(Lang.t("时段已用完，回卧室睡觉吧"), size.y - 205, SUN)
+	if s.hour() == 23 and int(s.minute) % 60 >= 30 and game.hint_time <= 0:
+		banner(Lang.t("快到午夜了，今晚的账就要结了。"), 115, SUN)
 	elif s.wash_due and not s.shirt:
 		banner(Lang.t("明天面试   ·   去地下室洗衬衫"), 115, SUN)
 
@@ -979,12 +1017,19 @@ func timing():
 	panel(Rect2(x - 346, y, 692, 209), PANEL, 26)
 	if game.screen == "ac":
 		var danger: bool = game.alert or game.watching
-		var cue := Lang.t("阿姨不在，放心开") if not s.yoga else Lang.t("她在拉伸…")
-		if game.alert:
-			cue = Lang.t("瑜伽垫响了！快松手")
-		if game.watching:
-			cue = Lang.t("她在看你，别碰开关！")
-		icon("alert" if danger else ("aunt" if s.yoga else "cold"), x - 299, y + 41, 48)
+		var cue := Lang.t("只听见冰箱的嗡嗡声。")
+		if s.aunt_present():
+			var sounds: Array = (
+				{
+					"yoga": ["瑜伽垫窸窸窣窣…", "垫子忽然不响了。"],
+					"kitchen": ["勺子在碗里打转。", "叮。勺子搁下了。"],
+					"sweep": ["扫帚在地板上沙沙作响。", "扫帚停了。"],
+					"walk": ["拖鞋啪嗒啪嗒…", "脚步声停了。"]
+				}
+				. get("walk" if not game.house.routine.route.is_empty() else s.activity(), ["", ""])
+			)
+			cue = Lang.t("她往这边看了。") if game.watching else Lang.t(sounds[int(game.alert)])
+		icon("alert" if danger else ("aunt" if s.aunt_present() else "cold"), x - 299, y + 41, 48)
 		txt(x - 256, y + 50, cue, 25, RED if danger else MINT, false, true)
 		var remain: float = maxf(0, game.HOLD - game.progress)
 		icon("time", x + 201, y + 41, 30)
@@ -995,14 +1040,14 @@ func timing():
 			block(Rect2(x - 310, y + 78, distance, 14), RED if danger else SKY, 7)
 		icon("snow", x - 310 + distance, y + 85, 27)
 		txt(x, y + 132, Lang.t("按住左键 2.1 秒开空调    /    松手装作看画    /    Esc 离开"), 20, MILK, true, false, 640)
-		if s.yoga:
+		if s.aunt_present():
 			cap(x - 275, y + 171, "Q")
 			txt(x - 231, y + 178, Lang.t("请室友掩护并开机"), 18, MILK, false, false, 157)
 			icon("favor", x - 51, y + 171, 31)
 			txt(x - 30, y + 178, "×%d" % s.favors, 19, LILAC)
-		icon("bolt", x + 118, y + 170, 29)
-		txt(x + 140, y + 178, Lang.t("消耗 1 时段"), 18, SUN)
-		if not s.yoga:
+		icon("time", x + 118, y + 170, 29)
+		txt(x + 140, y + 178, s.clock_text(), 18, SUN)
+		if not s.aunt_present():
 			txt(x - 215, y + 178, Lang.t("客厅目标温度 74°F"), 19, SKY)
 	else:
 		icon("wc", x - 181, y + 42, 46)
@@ -1016,10 +1061,27 @@ func timing():
 		txt(x + 8, y + 189, Lang.t("心态 %d    ·    心态越好，绿区越宽") % s.calm, 16, MINT, true, false, 270)
 
 
+func conversation():
+	var story: bool = game.screen == "story"
+	var who := Lang.t(game.dialogue[game.line][0]) if story else Lang.t("室友")
+	var words := Lang.t(game.dialogue[game.line][1]) if story else Lang.t("阿姨，披萨盒沾了油，算纸类还是厨余啊？")
+	var x := (size.x - 890.0) / 2
+	var y := size.y - 161
+	panel(Rect2(x, y, 890, 127), PANEL, 25)
+	icon("aunt" if who == Lang.t("阿姨") else "chat", x + 42, y + 37, 42)
+	txt(x + 74, y + 46, who, 24, SUN, false, true)
+	txt(x + 33, y + 92, words, 24, MILK, false, false, 825)
+	if story:
+		cap(x + 754, y + 37, "E")
+		txt(x + 798, y + 44, Lang.t("继续"), 17, MILK)
+
+
 func _draw():
 	buttons.clear()
 	if game.screen == "title":
 		title()
+	elif game.screen in ["story", "cover"]:
+		conversation()
 	elif game.screen == "guide":
 		floor_map.draw(self)
 	elif game.screen == "pack":
