@@ -1,0 +1,42 @@
+# Local engine, imports, exports and test output
+/.tools/
+/.godot/
+/build/
+/test-results/
+/.cache/
+*.translation
+*.save
+*.log
+*.pck
+*.app/
+*.dmg
+*.exe
+*.tpz
+*.zip
+*.part
+
+# Signing credentials and personal settings
+export_credentials.cfg
+override.cfg
+.env
+.env.*
+*.p8
+*.p12
+*.pfx
+*.pem
+*.key
+*.mobileprovision
+*.provisionprofile
+*.cer
+
+# OS and editor metadata
+.DS_Store
+._*
+Thumbs.db
+.vscode/
+.idea/
+*.bak
+*.orig
+*.rej
+*.patch
+*.diff

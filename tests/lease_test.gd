@@ -1,0 +1,405 @@
+extends SceneTree
+
+const Lease = preload("res://scripts/lease.gd")
+var failures := 0
+var checks := 0
+
+
+func check(value: bool, message: String):
+	checks += 1
+	if not value:
+		push_error(message)
+		failures += 1
+
+
+func _initialize():
+	seed(862026)
+	test_weather()
+	test_housing()
+	test_balance()
+	test_sleep_contracts()
+	test_breakfast()
+	test_calendar()
+	var a := Lease.new()
+	var early := a.warning()
+	var tolerance := a.tolerance()
+	var speed := a.speed()
+	a.change(-50, -50)
+	check(
+		a.warning() < early and a.tolerance() < tolerance and a.speed() < speed, "health and calm modifiers"
+	)
+	check(a.act("move") and a.money == 25 and a.favors == 2 and not a.act("move"), "parking")
+	check(a.act("fan") and a.money == 0 and a.actions == 2 and not a.act("pay"), "fan and no overdraft")
+	check(a.act("assist") and a.ac and a.favors == 1 and not a.act("ac"), "assist")
+	check(a.act("plunge") and not a.chores and not a.act("rest"), "actions capped")
+	var b := Lease.new()
+	check(
+		b.restore(bytes_to_var(var_to_bytes(a.snapshot()))) and b.snapshot() == a.snapshot(),
+		"save round trip"
+	)
+	check(not b.restore({}), "reject truncated data")
+	b.advance(11.0)
+	b.sleep_night()
+	check(not b.ac and b.actions == 3 and b.day == 2 and b.fan, "carry inventory")
+	b = Lease.new()
+	var hot := b.night_cost()
+	b.fan = true
+	check(b.night_cost().x > hot.x, "hot night mitigated")
+	b.dirt = 80
+	check(b.night_cost().x < hot.x, "dirty floor")
+	b.money = 100
+	check(b.act("robot") and b.act("pay") and b.actions == 3 and b.money == 35, "two free actions")
+	b.sleep_night()
+	check(b.dirt == 80, "robot offsets a normal night's mess")
+	b.hp = 1
+	b.sleep_night()
+	check(b.ending == "热浪尽头" and b.day == 2, "health ending")
+	b = Lease.new()
+	b.calm = 5
+	b.act("caught")
+	check(b.ending == "群聊已静音" and not b.act("meal"), "calm ending")
+	var leave := Lease.new()
+	a = Lease.new()
+	var absent := 0
+	for day in range(1, 41):
+		check(a.day == day and a.ending == "", "unexpected end on %d" % day)
+		if a.away():
+			absent += 1
+			check(not a.yoga, "yoga during trip")
+		check(a.act("ac"), "cool down")
+		if a.chores:
+			check(a.act("perfect"), "toilet")
+		if a.dirt >= 30:
+			a.act("clean")
+		if a.actions > 0:
+			a.act("meal" if day == 40 else "extra")
+		if a.reaction in [1, 2]:
+			a.advance(11.0)
+		a.sleep_night()
+		if day == 30:
+			check(a.decision and not a.available("meal"), "offer move out")
+			check(leave.restore(a.snapshot()) and leave.decision, "restore decision")
+			leave.choose(false)
+			check(leave.day == 30 and leave.ending == "三十夜 · 自由搬走", "leave")
+			a.choose(true)
+	check(absent == 7, "Australia week")
+	check(a.ending == "四十夜 · 盛夏退房" and a.score == a.hp + a.calm, "40 day score")
+	print("Lease checks: ", checks, "  failures: ", failures)
+	quit(1 if failures else 0)
+
+
+func test_housing():
+	var s := Lease.new()
+	s.move_in(3)
+	check(s.bedroom_temp(false) == 92 and s.temperature() == 86 and s.temperature(-1) == 72, "zoned heat")
+	check(s.bedroom_temp() == 89 and s.act("clip") and s.act("blind") and s.bedroom_temp() == 87, "shade")
+	check(s.act("window") and s.bedroom_temp() == 84, "evening breeze")
+	check(s.act("ac") and s.temperature(-1) == 64 and s.bedroom_temp() == 77, "zoned AC")
+	s.reaction = 0
+	s.respond(0.0)
+	check(not s.discovered and s.reaction == 2 and s.ac, "hidden intention")
+	s.advance(5)
+	var save := s.snapshot()
+	s = Lease.new()
+	check(s.restore(save) and s.elapsed == 5.0, "restore pending decision")
+	s.advance(5)
+	check(not s.ac and not s.discovered and s.incident, "unwitnessed cutoff")
+	s.investigate()
+	check(s.discovered and s.act("agree") and s.act("restart") and s.ac, "negotiated restart")
+	check(not s.act("restart") and not s.act("ac"), "no healing exploit")
+	s = Lease.new()
+	s.move_in(0)
+	s.ac = true
+	s.respond(0.55)
+	s.sleep_night()
+	check(
+		s.incident and s.ac and s.day == 1 and not s.discovered, "sleep interrupted without identity reveal"
+	)
+	s.sleep_night()
+	check(s.day == 2, "sleep again")
+	var lease_only: Dictionary = {}
+	for field in Lease.LEASE_FIELDS:
+		lease_only[field] = s.get(field)
+	var first := Lease.new()
+	check(
+		first.restore(lease_only) and first.room == 0 and first.day == 2, "unassigned lease defaults to 101"
+	)
+	lease_only["carpet"] = Lease.Carpet.FLOODED
+	check(not first.restore(lease_only), "reject partial room state")
+	s = Lease.new()
+	s.move_in(4)
+	s.act("rest")
+	check(s.ac and s.discovered and s.reaction == 0, "basement role reversal")
+	var noisy := s.night_cost()
+	s.act("plugs")
+	check(s.night_cost().y > noisy.y and s.act("off"), "earplug and switch off")
+	s = Lease.new()
+	s.move_in(1)
+	s.act("swap")
+	s.sleep_night()
+	check(s.favors == 2 and s.wash_due, "carry laundry promise")
+
+
+func test_weather():
+	var s := Lease.new()
+	s.move_in(4)
+	s.chores = false
+	s.apply_weather(3)
+	var first := s.mildew_cost()
+	s.fan = true
+	s.act("window")
+	s.sleep_night()
+	check(
+		s.carpet == Lease.Carpet.DAMP and s.damp_nights == 1 and s.mildew_cost().y > first.y,
+		"wet carpet persists and worsens"
+	)
+	s.act("ac")
+	check(s.mildew_cost() == Vector2i.ZERO, "AC overnight preview")
+	s.sleep_night()
+	check(s.carpet == Lease.Carpet.DRY and s.damp_nights == 0, "overnight drying")
+	s.apply_weather(4)
+	s.can_help = false
+	s.favors = 0
+	s.ac = true
+	check(not s.act("drain") and not s.act("call"), "storm requires two")
+	check(s.act("ask") and not s.helper and not s.act("ask"), "no spam reroll")
+	check(s.act("trade") and s.helper and s.debt, "zero favor alternative")
+	var copy := Lease.new()
+	check(copy.restore(s.snapshot()) and copy.helper and copy.carpet == Lease.Carpet.FLOODED, "restore flood")
+	copy.sleep_night()
+	check(
+		copy.actions == 2 and copy.carpet == Lease.Carpet.FLOODED and copy.helper,
+		"AC alone cannot remove standing water"
+	)
+	check(s.act("drain") and s.carpet == Lease.Carpet.DAMP and not s.helper, "drain leaves damp")
+	check(s.act("rest") and s.carpet == Lease.Carpet.DRY, "day drying")
+	s.sleep_night()
+	check(s.actions == 2 and not s.debt, "repayment")
+	s.sleep_night()
+	check(s.day == 5 and s.actions == 3 and s.carpet == Lease.Carpet.FLOODED, "scheduled storm")
+	check(s.act("swap") and s.promise, "laundry on storm day")
+	s = Lease.new()
+	s.move_in(4)
+	s.apply_weather(4)
+	check(s.act("call") and s.favors == 0 and s.act("drain"), "guaranteed help")
+	s = Lease.new()
+	s.move_in(4)
+	s.apply_weather(4)
+	s.can_help = true
+	check(s.act("ask") and s.helper and s.favors == 1 and s.act("drain"), "volunteer help")
+	s = Lease.new()
+	s.move_in(2)
+	s.apply_weather(4)
+	check(s.act("join") and s.act("drain") and s.favors == 2 and not s.act("drain"), "upstairs assists once")
+	s.respond(0)
+	check(
+		s.reaction == 0 and s.mildew_cost() == Vector2i.ZERO,
+		"damp room does not reject AC or affect other floors"
+	)
+	s = Lease.new()
+	s.apply_weather(4)
+	check(s.act("decline") and not s.act("join"), "refuse politely")
+	s.sleep_night()
+	check(s.carpet == Lease.Carpet.DAMP and s.favors == 1, "other tenants cooperate")
+
+
+func test_balance():
+	var s := Lease.new()
+	s.room = 1
+	s.apply_weather(4)
+	check(s.act("join"), "upstairs can promise help")
+	s.sleep_night()
+	check(s.helper and s.carpet == Lease.Carpet.FLOODED, "one night grace after a promise")
+	s.sleep_night()
+	check(
+		not s.helper and s.carpet == Lease.Carpet.DAMP and s.favors == 1, "unkept promise cannot freeze B01"
+	)
+	s = Lease.new()
+	s.room = 4
+	s.act("rest")
+	check(s.ac and s.act("off") and s.blower_cost() == Vector2i(2, 4), "short daytime blast")
+	check(s.act("plugs") and s.blower_cost() == Vector2i(2, 1), "earplugs help with daytime blast")
+	s.ac = true
+	check(s.blower_cost() == Vector2i.ZERO, "never bill both daytime and overnight fan")
+	s = Lease.new()
+	s.room = 4
+	check(s.act("quiet") and s.act("meal") and not s.ac and not "blower" in s.used, "negotiate before noise")
+	s = Lease.new()
+	s.dirt = 20
+	s.day = s.away_start
+	s.robot = true
+	check(s.tomorrow_dirt() == 31, "robot still needs help during Australia week")
+	s = Lease.new()
+	s.dirt = 44
+	s.ac = true
+	s.chores = false
+	s.actions = 0
+	check(s.night_cost() == Vector2i.ZERO, "day one fatigue offsets cooling")
+	s.dirt = 45
+	check(s.night_cost() == Vector2i(-4, -2), "first dirt threshold")
+	s.dirt = 75
+	check(s.night_cost() == Vector2i(-8, -4), "second dirt threshold")
+	s = Lease.new()
+	s.heat = 89
+	s.act("ac")
+	s.reaction = 2
+	s.advance(11)
+	check(not s.ac and s.heat_cost() == 5 and "cutoff" in s.used, "cutoff leaves residual cooling")
+	s.fan = true
+	check(s.heat_cost() == 5, "relief does not stack")
+	s.sleep_night()
+	check(not "cutoff" in s.used, "no residual cooling next morning")
+	s = Lease.new()
+	s.act("ac")
+	s.act("off")
+	check(s.heat_cost() == 7, "manual cycling grants no residual cooling")
+	s = Lease.new()
+	s.day = 40
+	s.hp = 100
+	s.calm = 100
+	s.act("pay")
+	s.act("ac")
+	s.reaction = 0
+	s.sleep_night()
+	check(s.score == 200 and s.ending == "四十夜 · 盛夏退房", "perfect finish remains possible")
+	s = Lease.new()
+	s.day = 30
+	s.actions = 0
+	s.calm = 1
+	s.sleep_night()
+	check(s.ending == "群聊已静音" and not s.decision, "failed night takes precedence over moving out")
+
+
+# Check the arithmetic bounds used by Balance.lean against the actual game.
+func test_sleep_contracts():
+	var s := Lease.new()
+	for d in range(1, 41):
+		s.day = d
+		var fatigue := 1 if d < 8 else 2 if d < 21 else 3 if d < 31 else 5
+		var valid := true
+		for spare in 4:
+			s.actions = spare
+			valid = valid and s.sleep_debit() == maxi(0, fatigue - 2 * spare)
+			if d < 8 or d >= 32:
+				continue
+			s.room = 4
+			s.carpet = Lease.Carpet.FLOODED
+			s.damp_nights = 3
+			s.shirt = true
+			s.wash_due = d % 6 == 2
+			s.chores = false
+			s.dirt = 0
+			for air in [false, true]:
+				s.ac = air
+				s.plugs = true
+				valid = valid and s.night_cost().y <= (5 if s.wash_due else 0) - 15 - s.sleep_debit()
+		check(valid, "fatigue and flooded-room bound, day %d" % d)
+	for level in [0, 2]:
+		s = Lease.new()
+		s.room = level
+		for heat in range(83, 90):
+			s.heat = heat
+			var valid := true
+			for mask in 16:
+				s.window_open = bool(mask & 1)
+				s.blind = bool(mask & 2)
+				s.fan = bool(mask & 4)
+				s.used = ["cutoff"] if mask & 8 else []
+				var raw := maxi(0, s.bedroom_temp() - 79)
+				valid = valid and s.heat_cost() == (ceili(raw * 0.5) if mask & 12 else raw)
+			check(valid, "temperature contract %d / %d" % [level, heat])
+	check(
+		Lease.REST.y == 4 and Lease.BREAKFAST.y <= 2 and Lease.LARGE_BREAKFAST.y <= 2,
+		"flooded-room recovery bounds"
+	)
+	for id in [
+		"ac",
+		"assist",
+		"caught",
+		"wash",
+		"swap",
+		"clean",
+		"move",
+		"packed",
+		"meal",
+		"extra",
+		"borrow",
+		"perfect",
+		"plunge",
+		"rest",
+		"pay",
+		"off",
+		"quiet",
+		"fan",
+		"robot",
+		"plugs",
+		"boxes",
+		"window",
+		"tag",
+		"ask",
+		"trade",
+		"call"
+	]:
+		s = Lease.new()
+		s.money = 100
+		s.room = 4
+		s.ac = id == "off"
+		s.carpet = Lease.Carpet.FLOODED
+		var before := s.calm
+		var ok := s.act(id)
+		var bound := 3 * (3 - s.actions) + int(id == "rest")
+		check(
+			ok and s.calm - before <= bound and (id != "rest" or not s.act("rest")),
+			"mood gain bound for " + id
+		)
+
+
+func test_breakfast():
+	for id in ["packed", "borrow", "extra"]:
+		var s := Lease.new()
+		s.day = s.away_start
+		s.chores = false
+		check(s.act(id) and not s.act("meal"), "one meal " + id)
+		var gain := Vector2i(2, 1) if id == "packed" else Vector2i(4, 2)
+		var expected := Vector2i(s.hp, s.calm) + s.night_cost() + gain
+		var saved := Lease.new()
+		check(saved.restore(s.snapshot()) and saved.breakfast_gain() == gain, "persist breakfast " + id)
+		saved.sleep_night()
+		check(Vector2i(saved.hp, saved.calm) == expected and not saved.stock, "next morning payout " + id)
+	var s := Lease.new()
+	check(
+		s.toss_percent() == 45 and s.act("tag") and s.toss_percent() == 20 and s.TOSS_PENALTY == 7, "box risk"
+	)
+	s.day = 40
+	check(
+		not s.act("borrow") and not s.act("packed") and not s.act("extra") and s.act("meal"),
+		"no storing breakfast on move-out day"
+	)
+
+
+func test_calendar():
+	var s := Lease.new()
+	var turns := 0
+	var duties := 0
+	var interviews := 0
+	for day in range(1, 41):
+		turns += s.actions
+		duties += int(s.chores)
+		interviews += int(s.wash_due)
+		check(s.day == day and s.wash_due == (day % 6 == 2), "interview schedule day %d" % day)
+		if day < 40:
+			s.next_day()
+	check(
+		turns == 120 and duties == 14 and interviews == 7 and s.money == 80,
+		"forty days of income, chores and time"
+	)
+	s = Lease.new()
+	s.money += 29 * 5 + 60
+	for id in ["fan", "robot", "plugs", "boxes"]:
+		check(s.act(id), "buy " + id)
+	for i in 13:
+		s.chores = true
+		check(s.act("pay"), "pay duty " + str(i))
+	s.chores = true
+	check(s.money == 7 and not s.act("pay"), "29 moves cannot cover the full cart")
+	check(s.act("move") and s.act("pay") and s.money == 2, "30 moves cover the full cart ignoring scheduling")
