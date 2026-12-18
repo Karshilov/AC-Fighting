@@ -47,6 +47,9 @@ static func message(source: String) -> String:
 		return source
 	var body := source.trim_suffix(Lease.BUDGET_MESSAGE)
 	var suffix := t(Lease.BUDGET_MESSAGE) if source != body else ""
+	if body.contains("  ·  ") and not EN.has(body) and not formatted_messages.has(body):
+		var parts := body.split("  ·  ", true, 1)
+		return t(parts[0]) + "  ·  " + t(parts[1]) + suffix
 	return formatted_messages.get(body, t(body)) + suffix
 
 

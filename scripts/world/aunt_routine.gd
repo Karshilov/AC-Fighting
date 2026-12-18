@@ -1,12 +1,16 @@
 extends RefCounted
 
+const HALL := Vector3(0.15, 0, 3.86)
+const LANDING := Vector3(0.45, 0, 1.16)
+const OUTSIDE := Vector3(-0.31, 0, 10.78)
 const STATIONS := {
+	"out": OUTSIDE,
 	"yoga": Vector3(2.04, 0.09, -0.66),
 	"kitchen": Vector3(-3.18, 0.0, 1.99),
 	"sweep": Vector3(3.12, 0.0, 0.34),
 	"welcome": Vector3(0, 0.0, 6.89)
 }
-const FACING := {"yoga": -0.21, "kitchen": 0.0, "sweep": -0.77, "welcome": 0.0}
+const FACING := {"out": 0.0, "yoga": -0.21, "kitchen": 0.0, "sweep": -0.77, "welcome": 0.0}
 var activity := "yoga"
 var route: Array[Vector3] = []
 var broom: Node3D
@@ -50,27 +54,39 @@ func set_activity(h, next: String, snap := false):
 	attention = Vector3.ZERO
 	var previous := activity
 	activity = next
-	h.aunt.visible = activity != "out"
+	h.aunt.visible = activity != "out" or not snap
 	h.aunt.process_mode = Node.PROCESS_MODE_INHERIT if h.aunt.visible else Node.PROCESS_MODE_DISABLED
+	if snap and h.front_hinge:
+		h.front_hinge.rotation.y = 0
 	broom.visible = false
 	prep.visible = false
 	keys.visible = activity == "welcome"
 	if not h.aunt.visible:
 		return
 	var destination: Vector3 = STATIONS[activity]
-	if snap or previous in ["out", "welcome"] or next == "welcome":
+	if snap or previous == "welcome" or next == "welcome":
 		h.aunt.position = destination
 		h.aunt.rotation.y = FACING[activity]
 	else:
-		if (destination.x < 0) != (h.aunt.position.x < 0):
-			route.append(Vector3(0.45, 0, 1.16))
+		if previous == "out":
+			h.aunt.position = OUTSIDE
+			h.aunt.rotation.y = PI
+			route.append(HALL)
+			route.append(LANDING)
+		elif next == "out":
+			route.append(LANDING)
+			route.append(HALL)
+		elif (destination.x < 0) != (h.aunt.position.x < 0):
+			route.append(LANDING)
 		route.append(destination)
 
 
 func animate(h, t: float, watch: bool, alert: bool, tense: float, dt: float):
-	if activity == "out":
-		return
 	var actor: Node3D = h.aunt
+	var passing := not route.is_empty() and actor.position.z > 8.34
+	h.front_hinge.rotation.y = move_toward(h.front_hinge.rotation.y, PI / 2 if passing else 0.0, dt * 5.6)
+	if not actor.visible:
+		return
 	var walking := not route.is_empty()
 	var facing: float = FACING[activity]
 	var looking := attention != Vector3.ZERO
@@ -82,6 +98,10 @@ func animate(h, t: float, watch: bool, alert: bool, tense: float, dt: float):
 		stride += dt * 9.6
 		if actor.position.is_equal_approx(to):
 			route.pop_front()
+			if route.is_empty() and activity == "out":
+				actor.visible = false
+				actor.process_mode = Node.PROCESS_MODE_DISABLED
+				return
 	var target := attention if looking else Vector3(-0.51, 1.45, 0.28)
 	var yaw := atan2(target.x - actor.position.x, target.z - actor.position.z)
 	if looking or watch:

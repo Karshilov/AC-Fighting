@@ -276,7 +276,7 @@ func play_day():
 			s.act("ac")
 		settle()
 		if not casual and s.discovered and not s.ac and s.act("agree"):
-			s.act("restart")
+			s.act("ac")
 	if s.wash_due:
 		s.act("wash")
 	if not casual and not fan_only:

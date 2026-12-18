@@ -101,7 +101,6 @@ const SAVE_FIELDS := LEASE_FIELDS + ROOM_FIELDS + VISIT_FIELDS
 const ACTIVITIES := ["yoga", "kitchen", "sweep"]
 const NEIGHBORS := ["小夏", "阿杰", "安安", "小宇", "阿洛"]
 const FAN_NEWS := "室友  ·  小风扇到啦！还有张凉席，睡不着就来敲门吧。"
-const FIRST_REPLY := "阿姨  ·  哎呀，开窗就好啦。外面那么大的风，免费呢。"
 var guest_nights := 0
 var invitation_used := false
 var carpet := Carpet.DRY
@@ -250,9 +249,15 @@ func temperature(level := 0, overnight := false) -> int:
 
 
 func bedroom_temp(overnight := true) -> int:
-	var level: int = LEVELS[sleeping_room() if overnight else room]
+	if overnight and guest_nights:
+		return temperature(LEVELS[fan_host()], true)
+	return own_room_temp(overnight)
+
+
+func own_room_temp(overnight: bool) -> int:
+	var level: int = LEVELS[room]
 	var temp := temperature(level, overnight)
-	if level >= 0 and not ac and not (overnight and guest_nights):
+	if level >= 0 and not ac:
 		if blind:
 			temp -= 2 if level == 1 else 1
 		if window_open and weather in [0, 2]:
@@ -297,6 +302,14 @@ func advance(dt: float, witnessed := false) -> bool:
 		message = "B01  ·  风管响得睡不着，能少开一会儿吗？" if discovered else "合租群  ·  有人听见那阵嗡嗡声吗？可以关一会儿吗？"
 	record()
 	return true
+
+
+func talk_to_runner():
+	if room == 4 or discovered or reaction < 2:
+		return
+	discovered = true
+	message = "B01  ·  我正想找你。风管吵得睡不着，咱们商量一下？" if "cutoff" not in used else "B01  ·  刚才是我关的。楼下那台风机实在太响了。"
+	record()
 
 
 func investigate():
@@ -354,6 +367,15 @@ func restore(data: Dictionary) -> bool:
 		and (data.room < 0 or data.room >= ROOMS.size() or data.weather not in [0, 1, 2, 3, 4])
 	):
 		return false
+	if (
+		data.has("drying_minutes")
+		and (
+			not is_finite(data.drying_minutes)
+			or data.drying_minutes < 0
+			or data.drying_minutes >= DRY_MINUTES
+		)
+	):
+		return false
 	if not is_finite(data.minute) or data.minute < START or data.minute > MIDNIGHT:
 		return false
 	if (
@@ -372,7 +394,7 @@ func change(body: int, mood: int) -> void:
 	hp = clampi(hp + body, 0, 100)
 	calm = clampi(calm + mood, 0, 100)
 	if hp == 0:
-		ending = "潮湿的长夜" if room == 4 and carpet != Carpet.DRY else "热浪尽头"
+		ending = "潮湿的长夜" if sleeping_room() == 4 and mildew_cost() != Vector2i.ZERO else "热浪尽头"
 	elif calm == 0:
 		ending = "群聊已静音"
 
@@ -401,7 +423,7 @@ func available(id: String) -> bool:
 			"call":
 				return favors > 0
 			"trade":
-				return not debt
+				return not debt and day < 40
 		return false
 	match id:
 		"visit_one", "visit_two":
@@ -424,9 +446,7 @@ func available(id: String) -> bool:
 		"agree":
 			return room != 4 and discovered and not agreed and favors > 0
 		"quiet":
-			return room == 4 and not silenced and favors > 0
-		"restart":
-			return not ac and "ac" in used and agreed
+			return quiet_request_possible() and favors > 0
 		"borrow":
 			return day < 40 and favors > 0 and not "meal" in used
 		"packed", "extra":
@@ -439,7 +459,7 @@ func available(id: String) -> bool:
 			return chores and money >= 10
 	match id:
 		"ac", "caught":
-			return not ac and "ac" not in used
+			return not ac and ("cutoff" not in used or agreed)
 		"assist":
 			return available("ac") and favors > 0 and aunt_present()
 		"wash", "swap":
@@ -457,18 +477,29 @@ func available(id: String) -> bool:
 	return false
 
 
+# The clock keeps running during a chore. Resolve the instant the carpet
+# dries before spending the rest of that time on a possible visit from B01.
+func skip_minutes(minutes: float):
+	if minutes <= 0:
+		return
+	if ac and carpet == Carpet.DAMP:
+		var drying := minf(minutes, DRY_MINUTES - drying_minutes)
+		tick(drying)
+		minutes -= drying
+	if reaction and minutes > 0:
+		var seconds := minutes / CLOCK_RATE
+		var remaining := maxf(0.0, seconds - (WALK_TIME - elapsed))
+		if advance(seconds) and reaction == 3:
+			advance(remaining)
+	tick(minutes)
+
+
 func act(id: String) -> bool:
 	if not available(id):
 		return false
 	# Skip the time spent doing a chore before applying its result. Water can't
 	# start evaporating during the joint cleanup itself.
-	var minutes := duration(id)
-	if reaction and minutes > 0:
-		# A roommate can reach the switch while we're doing a long chore.
-		var remaining := maxf(0.0, minutes / CLOCK_RATE - (WALK_TIME - elapsed))
-		if advance(minutes / CLOCK_RATE) and reaction == 3:
-			advance(remaining)
-	tick(minutes)
+	skip_minutes(duration(id))
 	match id:
 		"visit_one", "visit_two":
 			guest_nights = 1 if id == "visit_one" else 2
@@ -498,7 +529,7 @@ func act(id: String) -> bool:
 			change(-2, 2)
 			if room != 4:
 				favors += 1
-			message = "两个人把水挤出来了。还得开空调吹干地毯。"
+			message = "水挤出来了。冷气正开着，再吹 45 分钟就好。" if ac else "两个人把水挤出来了。还得开空调吹干地毯。"
 		"plugs":
 			money -= 3
 			plugs = true
@@ -512,7 +543,7 @@ func act(id: String) -> bool:
 			message = "从窗台捡到长尾夹。可以把窗帘夹严了。"
 		"tag":
 			tag = true
-			message = "在饭盒上写了名字。阿姨清走它的概率降到 20%。"
+			message = "饭盒上写好名字了。阿姨回家后也认得出来。" if away() else "在饭盒上写了名字。阿姨清走它的概率降到 20%。"
 		"window":
 			window_open = not window_open
 			message = WINDOW_MESSAGE % WEATHER[weather] if window_open else "窗户关上了。"
@@ -524,25 +555,27 @@ func act(id: String) -> bool:
 				silenced = true
 				favors -= 1
 			ac = false
-			reaction = 0
-			message = "室友  ·  行，今晚用风扇。" if silenced else "关掉了中央空调。"
+			if reaction == 2 and elapsed > 0.0:
+				# Turn back from the current step, without jumping to the switch.
+				reaction = 3
+				elapsed = WALK_TIME - elapsed
+			elif reaction != 3:
+				reaction = 0
+			message = "室友  ·  行，今晚用风扇。" if id == "quiet" else "关掉了中央空调。"
 		"agree":
 			agreed = true
 			favors -= 1
 			reaction = 0
 			message = "B01  ·  谢谢帮忙换床位，我今晚去沙发睡。空调可以开。"
-		"restart":
-			ac = true
-			message = "室友已经同意。冷气重新吹了起来。"
 		"wash", "swap":
 			laundry = true
 			shirt = true
 			if id == "swap":
-				promise = true
-				message = "室友  ·  谢谢收衣服！衬衫我替你洗，明天帮你一次。"
+				promise = day < 40
+				message = "室友  ·  谢谢收衣服！衬衫我替你洗，明天帮你一次。" if promise else "室友  ·  衬衫帮你洗好了，退房时别落下！"
 			else:
 				apply_delta(WASH)
-				message = "衬衫晾好了。今晚可以安心准备明天的面试。"
+				message = "衬衫晾好了。今晚可以安心准备明天的面试。" if wash_due else "衬衫晾好了。洗衣房里都是柠檬香。"
 		"fan":
 			fan = true
 			money -= FAN
@@ -554,12 +587,13 @@ func act(id: String) -> bool:
 		"pay":
 			chores = false
 			money -= 10
-			message = "阿姨  ·  收到十块。下回记得提前说哦。"
+			message = "值日费已转账。阿姨在澳洲，消息还没读。" if away() else "阿姨  ·  收到十块。下回记得提前说哦。"
 		"ac", "assist":
-			used.append("ac")
 			ac = true
-			if room != 4:
-				apply_delta(COOL)
+			if "ac" not in used:
+				used.append("ac")
+				if room != 4:
+					apply_delta(COOL)
 			if id == "assist":
 				favors -= 1
 				message = "室友  ·  我问了她三个垃圾分类的问题。开好了吧？"
@@ -580,6 +614,7 @@ func act(id: String) -> bool:
 				apply_delta(PLUNGE)
 				message = "终于通了。你决定把这双袜子留在今天。"
 		"move":
+			used.append(id)
 			parking = false
 			favors += 1
 			money += 5
@@ -589,7 +624,7 @@ func act(id: String) -> bool:
 			used.append("meal")
 			stock = id != "meal"
 			apply_delta(MEAL)
-			message = "大份放在别人的格子里。明早看看它还在不在。" if stock else "饭盒刚好卡进你那格。还能塞下一根葱。"
+			message = "大份放在别人的格子里。明早看看它还在不在。" if stock else "正好吃完，连洗饭盒都省了。"
 			if id in ["packed", "borrow"]:
 				used.append("safe")
 				if id == "borrow":
@@ -609,12 +644,22 @@ func act(id: String) -> bool:
 	return true
 
 
+func quiet_request_possible() -> bool:
+	if room != 4 or silenced:
+		return false
+	return "blower" in used if ac else minute < blower_time()
+
+
+func blower_time() -> float:
+	return START + (180 if "shift" in used else 60)
+
+
 func tick(minutes: float):
 	if minutes <= 0 or ending != "" or decision:
 		return
 	var before := minute
 	minute = minf(MIDNIGHT, minute + minutes)
-	var check_time := START + (180 if "shift" in used else 60)
+	var check_time := blower_time()
 	if (
 		room == 4
 		and before < check_time
@@ -727,6 +772,23 @@ func night_cost() -> Vector2i:
 	return total
 
 
+# Chat and the first-night scene always use the same exchange.
+func first_night() -> Array:
+	var question := "阿姨，屋里有点闷。今晚能开一会儿空调吗？"
+	var answer := "哎呀，开窗就好啦。外面那么大的风，免费呢。"
+	if room == 4:
+		question = "阿姨，风机一开我床头就在响。楼上今晚得一直开空调吗？" if ac else "阿姨，楼上说屋里很热，今晚会开空调吗？"
+		answer = "我跟楼上说一声，开窗就好啦。外面的风又不收钱。"
+	elif ac:
+		question = "阿姨，今晚能让空调再开一会儿吗？"
+	elif window_open:
+		question = "阿姨，窗户已经开了，还是热。能开会儿空调吗？"
+		answer = "窗再开大一点嘛。等风拐过来就凉快了！"
+	elif caught:
+		question = "阿姨，刚才我确实想开空调。晚上能开一会儿吗？"
+	return [["我", question], ["阿姨", answer]]
+
+
 func sleep_night() -> void:
 	if decision or ending != "":
 		return
@@ -734,12 +796,9 @@ func sleep_night() -> void:
 		advance(WALK_TIME)
 		return
 	if day == 1:
-		message = "我  ·  阿姨，屋里有点闷。今晚能开一会儿空调吗？"
-		if ac:
-			message = "我  ·  阿姨，今晚能让空调再开一会儿吗？"
-		record()
-		message = FIRST_REPLY
-		record()
+		for entry in first_night():
+			message = "  ·  ".join(entry)
+			record()
 	var cost := night_cost()
 	change(cost.x, cost.y)
 	if ending != "":
@@ -747,6 +806,7 @@ func sleep_night() -> void:
 	if ac and carpet == Carpet.DAMP:
 		carpet = Carpet.DRY
 		damp_nights = 0
+		drying_minutes = 0.0
 	elif carpet != Carpet.DRY:
 		damp_nights += 1
 		# If the player lives upstairs, two other tenants can eventually deal with standing water.
@@ -781,7 +841,6 @@ func next_day() -> void:
 	var breakfast := breakfast_gain()
 	day += 1
 	minute = START + (120 if debt else 0)
-	drying_minutes = 0.0
 	var owed := debt
 	debt = false
 	used.clear()
@@ -819,6 +878,9 @@ func next_day() -> void:
 			apply_delta(breakfast)
 			message = BREAKFAST_MESSAGE % [breakfast.x, breakfast.y]
 	stock = false
+	if ending != "":
+		record()
+		return
 	if promise:
 		promise = false
 		favors += 1

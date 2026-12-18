@@ -23,8 +23,8 @@ Each cell shows the percentage reaching night 40 and the median score among fini
 
 | Strategy | 101 | 201 | B01 |
 | --- | --- | --- | --- |
-| `casual` | 100.0% · 150 | 92.8% · 123 | 100.0% · 117 |
-| `curtains` | 100.0% · 158 | 99.8% · 145 | 100.0% · 117 |
+| `casual` | 100.0% · 152 | 93.4% · 126 | 100.0% · 117 |
+| `curtains` | 100.0% · 159 | 100.0% · 147 | 100.0% · 117 |
 | `regular` | 100.0% · 182 | 100.0% · 184 | 100.0% · 174 |
 | `planner` | 100.0% · 187 | 100.0% · 191 | 100.0% · 182 |
 | `early` | 100.0% · 192 | 100.0% · 194 | 100.0% · 191 |
@@ -39,7 +39,7 @@ A stay costs one favor per night for one or two nights. The preview and settleme
 
 Costs and gains below are in health, then mood.
 
-- **Heat above ground.** With AC off, each degree above 79°F at night costs one point from each meter. A fan or lingering cool air after a roommate shuts off the AC halves this loss, rounded up. The two effects cannot stack. Switching it off yourself leaves no residual cooling. Turning AC on gives +1 and +2 immediately. Keeping it on through bedtime gives another +1 to each. Getting caught costs 8 mood.
+- **Heat above ground.** With AC off, each degree above 79°F at night costs one point from each meter. A fan or lingering cool air after a roommate shuts off the AC halves this loss, rounded up. The two effects cannot stack. Switching it off yourself leaves no residual cooling. The first AC start each evening gives +1 and +2 immediately. Keeping it on through bedtime gives another +1 to each. Getting caught costs 8 mood.
 - **First night.** On 1F, 86°F costs 7 per meter from heat. Curtains and a breeze lower that to 82°F and a cost of 3, or 2 with a fan. On 2F, 89°F drops to 84°F, costing 3 with a fan. An open window during a party lets noise in. Earplugs cancel that penalty.
 - **B01.** A dry room with AC off gives no extra recovery. If upstairs ran the blower during the day, turning it off before bed still costs 2 and 4. Earplugs reduce mood loss to 1. Overnight AC costs 3 and 9, or 3 and 3 with earplugs. Only one blower penalty applies. An advance agreement costs a favor and prevents daytime disturbance.
 - **Water.** To dry a damp carpet, run the AC for 45 minutes or leave it on overnight. Floodwater requires two people to drain first. Asking once for free has a 55% chance of success. Spend a favor or cover a shift and come home two hours later tomorrow for guaranteed help. The first damp night costs an extra 3 and 7. Flooding adds 1 and 2. The maximum is 7 and 15.

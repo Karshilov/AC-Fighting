@@ -17,6 +17,7 @@ var plan := preload("res://scripts/map/floor_plan.gd").new()
 var mats := {}
 var targets := {}
 var dynamic := {}
+var front_hinge: Node3D
 var aunt: Node3D
 var head: Node3D
 var arms: Array[Node3D] = []
@@ -469,9 +470,18 @@ func entrance():
 	for x in [-0.76, 0.76]:
 		box(Vector3(x, 1.2, 0), Vector3(0.13, 2.4, 0.13), WOOD, g)
 	box(Vector3(0, 2.4, 0), Vector3(1.62, 0.16, 0.14), WOOD, g)
-	box(Vector3(0, 0.61, 0), Vector3(1.47, 1.22, 0.085), BLUE, g)
-	box(Vector3(0, 1.46, 0), Vector3(0.76, 0.1, 0.04), GOLD, g)
-	oval(Vector3(0.51, 1.07, 0.096), Vector3.ONE * 0.136, GOLD, g)
+	front_hinge = group(Vector3(-1.11, 0, 9.79))
+	var door := group(Vector3(0.71, 0, 0), front_hinge)
+	box(Vector3(0, 0.79, 0), Vector3(1.42, 1.58, 0.087), BLUE, door)
+	box(Vector3(0, 1.97, 0), Vector3(1.42, 0.83, 0.062), "96cfd831", door)
+	for x in [-0.676, 0.0, 0.676]:
+		box(Vector3(x, 1.96, 0), Vector3(0.065, 0.81, 0.085), BLUE, door)
+	for y in [1.55, 2.34]:
+		box(Vector3(0, y, 0), Vector3(1.42, 0.08, 0.091), BLUE, door)
+	for x in [-0.33, 0.33]:
+		box(Vector3(x, 0.68, -0.05), Vector3(0.55, 1.19, 0.034), "3d8888", door)
+	box(Vector3(0, 1.41, -0.05), Vector3(0.76, 0.1, 0.04), GOLD, door)
+	oval(Vector3(0.51, 1.07, -0.095), Vector3.ONE * 0.136, GOLD, door)
 	spot("drive", Vector3(-0.4, 1.44, 9.77))
 	box(Vector3(0, -0.06, 16.5), Vector3(12, 0.09, 14), "acada1")
 	for i in 2:

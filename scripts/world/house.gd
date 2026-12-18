@@ -136,7 +136,8 @@ func storey(level: int):
 	if level == 0:
 		partition(y, -1.45, 10, 0.5)
 		partition(y, 1.05, 10, 1.3)
-		window(Vector3(-0.4, 0, 10), 1.6, PI)
+		solid(Vector3(-0.4, 1.6, 10), Vector3(1.6, 3.2, 0.14))
+		box(Vector3(-0.4, 2.82, 10), Vector3(1.61, 0.76, 0.16), paint)
 	else:
 		partition(y, 0, 10, 3.4, false, paint)
 		picture(Vector3(0, y + 1.65, 9.86), 1.9, PI)
@@ -428,7 +429,7 @@ func decorate(i: int, g: Node3D, desk: Node3D, shelf: Node3D, feature: Node3D, s
 					FABRICS[k % 5],
 					shelf
 				)
-			var scope := group(Vector3(0.84, 0, 1.67), g)
+			var scope := group(Vector3(2.23, 0, 1.92), g)
 			scope.rotation.y = 0.33
 			plan.place("scope", scope)
 			solid(Vector3(0, 0.73, 0), Vector3(0.47, 1.46, 0.47), scope)
@@ -595,11 +596,17 @@ func position_tenant(t: float, returning: bool):
 		distance -= length
 
 
+func aim_fan(fan: Node3D, target: Vector3):
+	# Keep the base on the desk. Blades face local -Z.
+	target.y = fan.position.y
+	fan.look_at(target)
+
+
 func sync(state):
 	super(state)
 	clocks.update(state.minute)
 	dynamic.fan.position = fan_points[state.room]
-	dynamic.fan.rotation.y = PI
+	aim_fan(dynamic.fan, beds[state.room].global_position)
 	for i in 5:
 		plaques[i].get_child(0).material_override = mat(GOLD if i == state.room else ACCENTS[i])
 		shades[i].visible = state.blind and i == state.room

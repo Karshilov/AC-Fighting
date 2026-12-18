@@ -21,6 +21,7 @@ func _initialize():
 	test_sleep_contracts()
 	test_breakfast()
 	test_calendar()
+	test_consistency()
 	var a := Lease.new()
 	var early := a.warning()
 	var tolerance := a.tolerance()
@@ -188,8 +189,8 @@ func test_housing():
 	s.advance(5)
 	check(not s.ac and not s.discovered and s.incident, "unwitnessed cutoff")
 	s.investigate()
-	check(s.discovered and s.act("agree") and s.act("restart") and s.ac, "negotiated restart")
-	check(not s.act("restart") and not s.act("ac"), "no healing exploit")
+	check(s.discovered and s.act("agree") and s.act("ac") and s.ac, "negotiated restart")
+	check(not s.act("ac"), "no healing exploit")
 	s = Lease.new()
 	s.move_in(0)
 	s.ac = true
@@ -490,3 +491,91 @@ func test_calendar():
 	s.chores = true
 	check(s.money == 7 and not s.act("pay"), "29 moves cannot cover the full cart")
 	check(s.act("move") and s.act("pay") and s.money == 2, "30 moves cover the full cart ignoring scheduling")
+
+
+func test_consistency():
+	var s := Lease.new()
+	s.agreed = true
+	s.discovered = true
+	check(s.act("ac"), "cool once")
+	var health := Vector2i(s.hp, s.calm)
+	for i in 3:
+		check(
+			s.act("off") and s.act("ac") and Vector2i(s.hp, s.calm) == health,
+			"manual switch without repeated healing"
+		)
+	s.agreed = false
+	s.respond(0.0)
+	s.advance(3.0)
+	check(s.act("off") and s.reaction == 3 and is_equal_approx(s.elapsed, 7.0), "turn around mid-walk")
+	s.advance(3.0)
+	check(s.reaction == 0 and s.switches == 0 and not s.incident, "canceled trip leaves no false cutoff")
+	s.act("ac")
+	s.reaction = 2
+	s.advance(10)
+	check(not s.available("ac") and not s.available("assist"), "real cutoff requires agreement")
+	check(
+		s.act("agree") and s.act("ac") and Vector2i(s.hp, s.calm) == health,
+		"restart after truce is not a second reward"
+	)
+
+	s = Lease.new()
+	s.move_in(4)
+	s.apply_weather(3)
+	s.silenced = true
+	s.act("ac")
+	s.tick(31)
+	s.act("off")
+	s.day = 2
+	s.dry_days = 0
+	s.sleep_night()
+	check(
+		s.drying_minutes == 31.0 and s.carpet == Lease.Carpet.DAMP, "drying survives a night with the AC off"
+	)
+	s.act("ac")
+	s.tick(14)
+	check(s.carpet == Lease.Carpet.DRY, "finish drying the following day")
+	s.apply_weather(3)
+	s.tick(10)
+	s.apply_weather(3)
+	check(s.drying_minutes == 0, "new rain soaks the carpet again")
+	s.day = 40
+	s.apply_weather(4)
+	check(not s.act("trade") and not s.act("visit_two"), "no commitments after the lease")
+
+	s = Lease.new()
+	s.move_in(4)
+	s.tick(60.0)
+	check(s.act("quiet") and not s.ac and not s.available("quiet"), "turn off upstairs AC by agreement")
+	s = Lease.new()
+	s.move_in(4)
+	s.act("ac")
+	check(not s.quiet_request_possible(), "cannot pay upstairs to undo your own switch")
+	s = Lease.new()
+	s.move_in(2)
+	s.day = 7
+	s.heat = 88
+	s.act("clip")
+	s.act("blind")
+	s.act("window")
+	var original := s.own_room_temp(true)
+	check(
+		(
+			s.act("visit_one")
+			and s.own_room_temp(true) == original
+			and s.bedroom_temp() == s.temperature(Lease.LEVELS[s.fan_host()], true)
+		),
+		"own curtains stay at home during a visit"
+	)
+	s = Lease.new()
+	check(s.act("wash") and not s.message.contains("面试"), "ordinary laundry has no imaginary interview")
+	s.day = s.away_start
+	check(s.act("pay") and not s.message.begins_with("阿姨"), "no instant reply from Australia")
+	s = Lease.new()
+	s.day = 39
+	check(s.act("swap") and s.promise, "one last favor before moving")
+	s.next_day()
+	check(s.act("swap") and not s.promise, "no promise past the lease")
+	var data := s.snapshot()
+	data.drying_minutes = 999.0
+	check(not s.restore(data), "reject impossible drying progress")

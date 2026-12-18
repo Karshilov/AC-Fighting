@@ -71,6 +71,12 @@ func toggle(i: int, pos: Vector3) -> bool:
 	return true
 
 
+func at_home(i: int, state) -> bool:
+	if i == 4 and (state.agreed or state.reaction >= 2):
+		return false
+	return i != helper_id and i != common_tenant(state) and i != visitor
+
+
 func knock(i: int):
 	answering = i
 	travel[i] = AJAR
@@ -100,13 +106,15 @@ func sync(h, state):
 	var owner: int = state.fan_host()
 	loan_fan.visible = state.day >= state.fan_day()
 	loan_fan.position = h.fan_points[owner]
-	loan_fan.rotation.y = PI
 	mattress.visible = state.guest_nights > 0
 	mattress.position = Vector3(-4.66 if owner % 2 == 0 else 4.66, Lease.LEVELS[owner] * h.H + 0.085, 7.42)
+	var airflow: Vector3 = h.beds[owner].global_position
 	if mattress.visible:
+		airflow = airflow.lerp(mattress.position, 0.5)
 		h.targets["mat"] = mattress.position + Vector3.UP * 0.2
 	else:
 		h.targets.erase("mat")
+	h.aim_fan(loan_fan, airflow)
 	helper_id = (1 if state.room == 4 else 4) if state.helper and state.carpet == Lease.Carpet.FLOODED else -1
 	arrange(state, 0.0)
 
@@ -132,12 +140,15 @@ func arrange(state, t: float):
 			person.position = Vector3(-3.24, -3.4, 8.43)
 			person.rotation.y = -2.25
 			wave = 0.23
+		elif i == 4 and state.agreed:
+			person.position = Vector3(1.68, 0, -3.54)
+			person.rotation.y = 0.98
 		elif i == common_tenant(state):
 			person.position = Vector3(6.68, 0, -1.04)
 			person.rotation.y = 0.45 + 0.28 * sin(t * 0.8)
 			wave = smoothstep(0.55, 0.96, sin(t * 1.4))
 		else:
-			person.position = origins[i] + Vector3(2.98 * side, 0, 1.97)
+			person.position = origins[i] + Vector3(2.98 * side, 0, 2.29)
 			person.rotation.y = PI + 0.47 * sin(t * 0.68 + i)
 		person.pose(t, 0.0, wave)
 
@@ -151,6 +162,8 @@ func common_tenant(state) -> int:
 
 func cover(state, t: float, kitchen: bool) -> Vector3:
 	visitor = (state.room + 1) % 4
+	if visitor == helper_id:
+		visitor = (visitor + 1) % 4
 	var person = residents[visitor]
 	person.visible = true
 	var end := Vector3(-1.53, 0, 1.95) if kitchen else Vector3(0.33, 0, 0.97)

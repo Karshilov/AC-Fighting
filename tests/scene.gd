@@ -435,6 +435,7 @@ func run():
 	game.show_screen("ending")
 	await shot("end_ui")
 	await check_household()
+	await check_continuity()
 	game.queue_free()
 	await create_timer(0.55).timeout
 	print("Scene checks finished: ", failures, " failures")
@@ -531,3 +532,129 @@ func check_household():
 	var d: int = s.day
 	game._process(2.0)
 	check(s.day == d + 1 and game.screen == "play", "normal midnight")
+
+
+func check_continuity():
+	# The history stores exactly what played at the window.
+	for room in [0, 4]:
+		for scenario in ["default", "window", "caught", "ac"]:
+			game.start_game(false, room)
+			var first = game.state
+			first.ac = scenario == "ac"
+			first.window_open = scenario == "window"
+			first.caught = int(scenario == "caught")
+			game.request_sleep()
+			var chat: Array = game.dialogue.duplicate(true)
+			if room == 4:
+				check(chat[0][1].contains("楼上"), "basement question")
+			elif scenario == "window":
+				check(chat[0][1].contains("已经开了"), "window already open")
+			key(KEY_ESCAPE)
+			for entry in chat:
+				var raw: String = "  ·  ".join(entry)
+				check(first.history.has(Lease.HISTORY_ENTRY % [1, raw]), "record the actual first-night line")
+				check(
+					Lang.message(raw) == Lang.t(entry[0]) + "  ·  " + Lang.t(entry[1]),
+					"localized conversation in history"
+				)
+
+	game.start_game(false, 0)
+	var s = game.state
+	var h = game.house
+	s.day = 2
+	s.away_start = 10
+	s.aunt_home = true
+	s.minute = 1079.9
+	game.start_evening()
+	game.commit()
+	game._process(0.1)
+	check(
+		h.routine.activity == "out" and h.aunt.visible and not h.routine.route.is_empty(),
+		"walk to the door before leaving"
+	)
+	var door_moved := false
+	for tick in 90:
+		game._process(0.1)
+		door_moved = door_moved or h.front_hinge.rotation.y > 1.2
+	check(door_moved and not h.aunt.visible and h.front_hinge.rotation.y == 0, "front door opens and closes")
+	s.minute = 1139.9
+	game._process(0.1)
+	check(h.aunt.visible and h.aunt.position.z > 9.7, "return through front door")
+	for tick in 108:
+		game._process(0.1)
+	check(h.routine.route.is_empty() and h.front_hinge.rotation.y == 0, "back at work")
+
+	s.ac = true
+	s.reaction = 2
+	s.elapsed = 3.0
+	game.commit()
+	await pose(Vector3(0, -3.4, 6.83), h.targets.door4)
+	key(KEY_E)
+	check(
+		game.screen == "play" and h.people.answering < 0 and not s.discovered,
+		"no answer while walking upstairs"
+	)
+	game.focus = "tenant"
+	game.interact()
+	check(game.screen == "tenant" and s.discovered and not s.incident, "talk directly before the switch")
+	game.select("agree")
+	check(s.agreed and not h.people.at_home(4, s), "B01 stays by sofa after agreement")
+	game.execute("off")
+	game.focus = "ac"
+	game.interact()
+	check(game.screen == "ac", "manual restart still needs the thermostat")
+	key(KEY_ESCAPE)
+	check(not game.aim_at_art, "back out without pretending")
+	s.minute = 1400.0
+	s.chores = true
+	game.show_screen("wc")
+	await shot("late_duty")
+	key(KEY_1)
+	check(game.screen == "wc" and game.hint.contains("45"), "explain why duty is unavailable")
+	key(KEY_ESCAPE)
+	s.minute = 1439.9
+	var previous := Vector2i(s.hp, s.calm)
+	game._process(0.1)
+	check(
+		(
+			game.slept_at_midnight
+			and game.recap_change == Vector2i(s.hp, s.calm) - previous
+			and game.recap_time > 0
+		),
+		"midnight receipt"
+	)
+	await shot("overnight_recap")
+
+	game.start_game(false, 4)
+	s = game.state
+	s.act("quiet")
+	game.show_screen("phone")
+	check(not str(game.hud.options).contains("agree"), "basement tenant never negotiates with themselves")
+	game.show_screen("play")
+	s.apply_weather(3)
+	game.execute("ac")
+	game.execute("rest")
+	check(
+		game.elapsed_hint.contains("17:15") and s.carpet == Lease.Carpet.DRY, "time skip and drying summary"
+	)
+	await shot("chore_result")
+	# Check the world-space fan target for both sides of each floor.
+	for i in 5:
+		game.start_game(false, i)
+		s = game.state
+		s.fan = true
+		s.day = s.fan_day()
+		s.act("visit_one")
+		game.commit()
+		var fan: Node3D = h.dynamic.fan
+		var to_bed: Vector3 = h.beds[i].global_position - fan.global_position
+		var owner: int = s.fan_host()
+		var shared: Node3D = h.people.loan_fan
+		var to_pair: Vector3 = (
+			h.beds[owner].global_position.lerp(h.people.mattress.global_position, 0.5)
+			- shared.global_position
+		)
+		to_bed.y = 0
+		to_pair.y = 0
+		check((-fan.global_basis.z).dot(to_bed.normalized()) > 0.995, "fan aimed towards bed")
+		check((-shared.global_basis.z).dot(to_pair.normalized()) > 0.995, "shared fan aimed between beds")

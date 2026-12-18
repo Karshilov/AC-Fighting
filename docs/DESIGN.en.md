@@ -34,14 +34,14 @@ Upstairs runs 6°F above the main floor on sunny days and 3°F above it at night
 
 In B01, you hear the central blower firsthand. Upstairs tries to turn on the AC at 17:00 on day one, with a 64% chance one hour after you get home on later days. Go turn it off, buy earplugs or spend a favor to arrange quiet in advance. Leaving it on overnight costs 3 health and 9 mood from cold and noise alone. Earplugs cut the mood cost to 3.
 
-If you live above ground, B01 may complain anonymously or come upstairs to shut off the AC. With a dry carpet and no agreement, the chance of a shutoff is 37%, rising to 54% from 22:00 onward. There's a separate 21% chance of a complaint. Catch him in the act or investigate the blower and B01 afterward to learn why. A favor can buy a compromise. If you try to sleep while a reaction is pending, a noise interrupts you and you can reconsider.
+If you live above ground, B01 may complain anonymously or come upstairs to shut off the AC. With a dry carpet and no agreement, the chance of a shutoff is 37%, rising to 54% from 22:00 onward. There's a separate 21% chance of a complaint. Talk to him on the stairs, witness the shutoff or investigate downstairs. You can restart the AC after switching it off yourself. If B01 cut the power, negotiate first. Watch for Auntie on either restart. If you try to sleep while a reaction is pending, a noise interrupts you and you can reconsider.
 
 ## The carpet after rain
 
 Showers make dry carpet damp. A storm floods it. A later shower cannot downgrade a flood. Day 2 always brings showers and day 5 a storm. From day 6, rain is random with at least one dry day between wet days.
 
 1. **Flooding** takes two people and 90 minutes to drain. A B01 player can ask for help once for free with a 55% chance of a volunteer that day. Spend a favor for guaranteed help or cover a morning shift and get home two hours later tomorrow. Both the helper and the flood can carry over. Upstairs players earn a favor for helping. Decline and someone else steps in that night. If you promise and never show up or leave the request unanswered, other tenants take over on the second wet night if water remains.
-2. **Dampness** lasts until you run the AC for a total of 45 minutes or overnight. A desk fan, open window or broom alone won't dry it. B01 won't shut off the AC while the carpet is wet.
+2. **Dampness** lasts until you run the AC for a total of 45 minutes or overnight. Progress carries over until fresh water gets in. A desk fan, open window or broom alone won't dry it. B01 won't shut off the AC while the carpet is wet.
 3. **Sleep** suffers from mildew only for B01. The first damp night costs 3 health and 7 mood. Each further night adds 1 and 2, up to three increases. Flooding adds another 1 and 2. AC overnight prevents the dampness penalty after drainage, though cold and noise still count. These are game balance values.
 
 ## Favors and money

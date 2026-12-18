@@ -46,7 +46,7 @@ On both platforms, only `build` needs export templates. If missing, the script d
 
 ## Controls and saves
 
-Draw a key or choose a room. You get home at 16:00, or 18:00 after covering a shift. Five real seconds equal ten in-game minutes. Time passes while walking, waiting, reaching for the thermostat and aiming the plunger. The map, chat, menus, fridge puzzle and story scenes pause the clock. Buttons show extra chore time. Tasks that would run past midnight are disabled.
+Draw a key or choose a room. You get home at 16:00, or 18:00 after covering a shift. Five real seconds equal ten in-game minutes. Time passes while walking, waiting, reaching for the thermostat and aiming the plunger. The map, chat, menus, fridge puzzle and story scenes pause the clock. Buttons show extra chore time. After a chore, check how much time passed and whether the AC or carpet changed. Tasks that would run past midnight are disabled. Click one to see why.
 
 Press E by your bed or an invited sleeping mat to turn in early. Midnight ends the evening automatically, with a conversation on the first night. Actions, pausing and every 15 game minutes trigger a save. Continuing returns you to your bedroom. Old saves convert remaining slots into evening time. Confirming a new room replaces your current lease.
 
@@ -99,7 +99,7 @@ Press P for messages. After a storm, ask for help or volunteer to help B01. With
 
 ## First night
 
-Find the sunburst clock in the living room. Listen for the mat, spoon, broom and footsteps. When they fall quiet, watch where Auntie looks. The upstairs hall has a pendulum clock. A digital clock hangs over the laundry downstairs. Moving a car pays the $5 you need to afford a fan. Save 45 minutes for toilet duty or pay $10.
+Find the sunburst clock in the living room. Listen for the mat, spoon, broom and footsteps. When they fall quiet, watch where Auntie looks. The upstairs hall has a pendulum clock. A digital clock hangs over the laundry downstairs. Moving a car pays the $5 you need to afford a fan. If you turn off the AC, you can restart it. Only the first start each evening gives an immediate boost. Save 45 minutes for toilet duty or pay $10.
 
 ## Project layout
 
