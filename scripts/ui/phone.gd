@@ -53,11 +53,14 @@ func draw(ui, s):
 			body, HORIZONTAL_ALIGNMENT_LEFT, 458, 18, -1, WRAP
 		)
 		var height := ceilf(measured.y) + 58.0
+		var sticker: String = s.Crew.STICKERS.get(row[2].get_slice("  ·  ", 1), "")
+		if sticker != "":
+			height = 102
 		if y - height < top + 92:
 			break
 		oldest_shown = i
 		y -= height
-		bubble(ui, s, Vector2(left, y), height, content[0], body, row)
+		bubble(ui, s, Vector2(left, y), height, content[0], body, row, sticker)
 		y -= 11
 	if rows.is_empty():
 		ui.txt(left + 312, top + 360, Lang.t("还没人发消息。"), 20, ui.MUTED, true)
@@ -79,7 +82,7 @@ func draw(ui, s):
 	actions(ui, s, left + 642, top)
 
 
-func bubble(ui, s, p: Vector2, height: float, sender: String, body: String, row: Array):
+func bubble(ui, s, p: Vector2, height: float, sender: String, body: String, row: Array, sticker: String):
 	var who: String = row[2].get_slice("  ·  ", 0)
 	var mine := who == "我"
 	var id: int = s.NEIGHBORS.find(who)
@@ -103,6 +106,10 @@ func bubble(ui, s, p: Vector2, height: float, sender: String, body: String, row:
 	if row[1] >= 0:
 		stamp += "    %02d:%02d" % [floori(row[1] / 60.0), row[1] % 60]
 	ui.txt(x + 415, p.y + 28, stamp, 15, ui.SEA, true)
+	if not sticker.is_empty():
+		ui.icon(sticker, x + 50, p.y + 65, 56)
+		ui.txt(x + 86, p.y + 71, body, 19, ui.INK, false, true)
+		return
 	ui.draw_multiline_string(
 		ui.font, Vector2(x + 24, p.y + 56), body, HORIZONTAL_ALIGNMENT_LEFT, 458, 18, -1, ui.INK, WRAP
 	)

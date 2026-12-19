@@ -30,6 +30,23 @@ On ordinary days, each mark increases the chance Auntie starts at home by four p
 
 The phone keeps the last 60 messages. Timestamps, unread state and bookings survive reload. Auntie cannot see roommate plans. Evening messages respond to parking, interviews, rain and power use. Reading pauses the clock. Booking still costs 15 minutes.
 
+## Pick and roll
+
+Press R at the thermostat on invitation nights. Expect a call on night one, when the carpet is damp or when you're on Auntie's radar. Otherwise the group gets together roughly one night in three. Auntie must be home and settled, with a usable switch. A guard, a flood or the basement tenant heading upstairs to switch it off prevents a play. Choosing roles starts a short cutaway. Inputs use real seconds while the evening clock pauses. One free attempt per evening.
+
+Each attempt counts each tenant once, by room. Team plays keeps the most recent result, including failed attempts, and achievements for the current lease. Credit starts fresh every time.
+
+| Job | When it counts |
+| --- | --- |
+| Switch | Start reaching. Finish an uninterrupted 2.1 seconds without getting caught to start the AC |
+| Distraction | Keep Auntie's attention for at least 0.16 seconds during the reach. If you're calling her, tap within 0.58 seconds of the cue |
+| Early signal | Recruit a lookout with P. The reach must start within the extra 0.65 seconds |
+| First and second screens | Block her line of sight to the operator with the character's head for at least 0.16 seconds while she looks. Only the closest screen counts when two overlap |
+
+The basement tenant joins the second screen when the carpet is damp or they've arranged another bed. Starting in B01 leaves an upstairs tenant free for this job. Cooling, first-start recovery, shutoffs and meter checks work as usual. Getting caught costs the player 8 mood. If a roommate takes the switch, that roommate takes the personal mark. Either catch affects the shared meter.
+
+Suspicion ranges from zero to three for each tenant. A catch adds one mark and a clean night clears one. Each mark adds eight percentage points to the chance that a solo reach draws Auntie's attention. During a play each mark on the operator shortens cover by 0.12 seconds, while each mark on the caller buys 0.14 seconds. Three catches in a row unlock 2–3 Zone. Any AC start breaks that streak. The other achievements reward a solo start entirely during a yoga turn, a successful screen, volunteering to turn on the AC and all five tenants helping on one successful play.
+
 ## Three floors, five starting rooms
 
 Each floor measures 19 × 16 scene units. Floors are 3.4 units apart, connected by walkable stairs. Each of the five bedrooms has one tenant. Pick a key or draw one at random. It determines where you sleep and where you resume a save. The bathrooms share one duty roster. The AC that cools upstairs can keep the basement tenant awake.

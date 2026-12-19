@@ -445,6 +445,7 @@ func run():
 	await check_stories()
 	await check_invitations()
 	await check_power_watch()
+	await check_team_plays()
 	game.queue_free()
 	await create_timer(0.55).timeout
 	print("Scene checks finished: ", failures, " failures")
@@ -955,3 +956,163 @@ func check_power_watch():
 	await shot("phone_busy")
 	check(game.hud.options.size() == 7, "all phone actions accessible by keyboard")
 	key(KEY_P)
+
+
+func setup_rally(room: int, hour: int, scout: bool, damp: bool):
+	game.start_game(false, room)
+	var s = game.state
+	s.minute = hour * 60.0
+	if damp:
+		s.apply_weather(3)
+	if scout:
+		s.act("lookout")
+	game.start_evening()
+	game.commit()
+	game.player.position = Vector3(-0.51, 0.04, 1.84)
+	game.camera.look_at(game.house.targets.ac)
+	game.show_screen("ac")
+	key(KEY_R)
+	check(game.screen == "rally", "rally from switch")
+	return s
+
+
+func check_team_plays():
+	# Step the cutaway explicitly so captures do not change timing.
+	game.set_process(false)
+	var s = setup_rally(0, 16, false, true)
+	key(KEY_P)
+	check(game.screen == "rally" and s.has_lookout(), "recruit lookout without leaving planning")
+	await shot("rally")
+	key(KEY_ESCAPE)
+	check(game.screen == "ac" and "pickup" not in s.used, "planning is free")
+	key(KEY_R)
+	await process_frame
+	await process_frame
+	key(KEY_1)
+	check(game.screen == "pickup", "join the play")
+	var play = game.pickup
+	mouse(true)
+	game._process(1.81)
+	check(play.credit.is_empty() and play.progress == 0.0, "no credit for booking or holding early")
+	mouse(false)
+	mouse(true)
+	game._process(1.24)
+	await shot("screen")
+	check(play.credit.size() == 4, "the second screen has not yet helped " + str(play.credit))
+	game._process(0.67)
+	await shot("relay")
+	game._process(0.3)
+	check(s.ac and s.crew.won and s.crew.last.size() == 5, "all five contributed " + str(s.crew.last))
+	check(s.crew.badges == ["screen", "volunteer", "team"], "team badges")
+	check(not game.house.people.residents[s.room].visible, "return to first person")
+	game.start_game(true)
+	s = game.state
+	check(s.crew.last.size() == 5 and s.crew.won, "load settled play from disk")
+	key(KEY_ESCAPE)
+	await process_frame
+	await process_frame
+	key(KEY_4)
+	await shot("team")
+	check(game.screen == "badges", "pause opens team plays")
+	key(KEY_ESCAPE)
+	key(KEY_ESCAPE)
+	key(KEY_P)
+	await shot("team_chat")
+	key(KEY_P)
+	s.act("off")
+	check(not s.crew.available(s), "no replay this evening")
+
+	for room in 5:
+		for hour in [16, 17, 18]:
+			for volunteer in [true, false]:
+				s = setup_rally(room, hour, true, true)
+				game.select("take_switch" if volunteer else "take_call")
+				play = game.pickup
+				game._process(1.9)
+				key(KEY_E)
+				game._process(1.26)
+				if room == 0 and hour == 17 and not volunteer:
+					await shot("call")
+				if room == 2 and hour == 18 and volunteer:
+					await shot("sweep_screen")
+				game._process(2.0)
+				var label := "%d %d %s " % [room, hour, str(volunteer)]
+				check(s.ac and s.crew.last.size() == 5, "relay " + label + str(s.crew.last) + play.outcome)
+				check(("volunteer" in s.crew.badges) == volunteer, "correct volunteer " + label)
+
+	s = setup_rally(1, 16, false, false)
+	game.select("take_switch")
+	game._process(2.42)
+	mouse(true)
+	game._process(2.2)
+	check(s.ac and s.crew.last.size() == 3 and "team" not in s.crew.badges, "one screen, no scout")
+
+	s = setup_rally(2, 17, true, true)
+	game.select("take_switch")
+	game._process(2.69)
+	mouse(true)
+	game._process(2.2)
+	check(s.ac and not s.crew.last.has(s.cover_person()), "missed the advance warning")
+	check("call" not in s.crew.last.values() and not "team" in s.crew.badges, "too late for a call")
+
+	s = setup_rally(0, 16, true, true)
+	game.select("take_call")
+	play = game.pickup
+	game._process(6.0)
+	check(not s.ac and s.crew.suspicion[play.driver] == 1 and s.caught == 0, "missed call costs driver")
+	check(not s.crew.last.has(s.room) and not s.crew.won, "passive player gets no credit")
+
+	# A late arrival cannot inherit the scout or the last screen from a prior play.
+	s = setup_rally(0, 18, true, true)
+	game.select("take_switch")
+	play = game.pickup
+	game._process(3.9)
+	key(KEY_E)
+	game._process(2.4)
+	check(not s.ac and s.caught == 1 and s.crew.last.size() == 2, "late hold runs out of cover")
+	check(not "team" in s.crew.badges and "relay" in s.crew.last.values(), "only the relay was needed")
+
+	s = setup_rally(4, 18, true, true)
+	game.select("take_switch")
+	play = game.pickup
+	game._process(1.93)
+	key(KEY_E)
+	game._process(1.02)
+	key(KEY_ESCAPE)
+	game._process(0.1)
+	check(not s.ac and s.crew.badges.is_empty() and not s.crew.available(s), "no win on escape")
+	check(not s.has_lookout(), "attempt spent the early warning")
+	var person = game.house.people.residents[play.first]
+	person.visible = true
+	person.position = Vector3(0, 0, 1)
+	var eye := Vector3(0, 1.58, 0)
+	var target := Vector3(0, 1.58, 2)
+	check(play.blocking(game.house, eye, target) == play.first, "real 3D intersection")
+	person.position.x = 0.7
+	check(play.blocking(game.house, eye, target) == -1, "screen moved sideways")
+	person.position = Vector3(0, 0, 3)
+	check(play.blocking(game.house, eye, target) == -1, "behind operator")
+
+	s = setup_rally(1, 16, true, true)
+	s.crew.suspicion[s.room] = 3
+	game.select("take_call")
+	play = game.pickup
+	game._process(1.95)
+	key(KEY_E)
+	game._process(1.05)
+	await shot("decoy")
+	check(play.end_call > 3.1 and play.credit.has(s.room), "familiar face holds attention")
+	game._process(2.1)
+	check(s.ac, "successful distraction")
+
+	game.start_game(false, 0)
+	game.show_screen("ac")
+	game.time = 0.65
+	game._process(0.1)
+	check(game.yoga_blind(), "actual yoga stretch")
+	mouse(true)
+	game.glance_period = 8.0
+	for i in 65:
+		game._process(1.0 / 30.0)
+	check(game.state.ac and "yoga" in game.state.crew.badges, "sustained blind spot")
+	game.set_process(true)

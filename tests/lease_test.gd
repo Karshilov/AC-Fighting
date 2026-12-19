@@ -25,6 +25,7 @@ func _initialize():
 	test_stories()
 	test_invitations()
 	test_power_watch()
+	test_team_plays()
 	var a := Lease.new()
 	var early := a.warning()
 	var tolerance := a.tolerance()
@@ -837,3 +838,47 @@ func test_power_watch():
 		s.chat.posts.size() == Lease.Chat.LIMIT and s.chat.unread == Lease.Chat.LIMIT,
 		"bounded message history"
 	)
+
+
+func test_team_plays():
+	var s := Lease.new()
+	s.move_in(3)
+	var old := s.snapshot()
+	old.erase("crew")
+	check(s.crew.available(s) and not s.crew.second_screen(s), "dry basement sits out")
+	s.apply_weather(3)
+	check(s.crew.second_screen(s), "wet carpet brings a second screen")
+	s.apply_weather(4)
+	check(not s.crew.available(s), "no one plays during a flood")
+	s.meter.level = 5
+	s.carpet = Lease.Carpet.DAMP
+	check(not s.crew.available(s), "no pickup through a guard")
+	s.meter.level = 0
+	s.aunt_home = false
+	check(not s.crew.available(s), "no screen when nobody is watching")
+	s.aunt_home = true
+	var friend := s.stories.lounge(s)
+	var calm := s.calm
+	check(s.act("teammate_caught", friend) and s.calm == calm and s.caught == 0, "volunteer bears risk")
+	check(s.crew.suspicion[friend] == 1 and s.crew.suspicion[s.room] == 0, "separate suspicion")
+	check(s.meter.forecast(s) == 1, "volunteer still draws a mark")
+	check(s.act("caught") and s.crew.streak == 2 and s.crew.badges.is_empty(), "two stops")
+	check(s.act("ac") and s.crew.streak == 0, "break the streak")
+	s.act("off")
+	for i in 4:
+		s.act("caught")
+	check(s.crew.suspicion[s.room] == 3 and s.crew.badges == ["zone"], "bounded suspicion and one badge")
+	var restored := Lease.new()
+	var data := s.snapshot()
+	check(restored.restore(data) and restored.snapshot() == data, "team save")
+	data.crew.suspicion[2] = 4
+	check(not restored.restore(data) and restored.snapshot() == s.snapshot(), "atomic suspicion validation")
+	data = s.snapshot()
+	data.crew.last = {0: "call", 2: "call"}
+	data.crew.day = 1
+	check(not restored.restore(data), "reject duplicate credit")
+	check(restored.restore(old) and restored.crew.badges.is_empty(), "pre-team save")
+	s.next_day()
+	check(s.crew.suspicion[s.room] == 3, "caught last night")
+	s.next_day()
+	check(s.crew.suspicion[s.room] == 2 and s.crew.suspicion[friend] == 0, "clean night cools suspicion")

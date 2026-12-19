@@ -20,6 +20,7 @@ var broom: Node3D
 var prep: Node3D
 var spoon: Node3D
 var keys: Node3D
+var stretch := 0.0
 var stride := 0.0
 var attention := Vector3.ZERO
 
@@ -86,6 +87,7 @@ func build_watch(h):
 func set_activity(h, next: String, snap := false):
 	if activity == next and not snap:
 		return
+	stretch = 0.0
 	route.clear()
 	attention = Vector3.ZERO
 	var previous := activity
@@ -141,6 +143,10 @@ func animate(h, t: float, watch: bool, alert: bool, tense: float, dt: float):
 				actor.visible = false
 				actor.process_mode = Node.PROCESS_MODE_DISABLED
 				return
+	stretch = 0.0
+	if activity == "yoga" and not (walking or looking or alert or watch):
+		stretch = smoothstep(-0.26, 0.36, sin(t * 0.74))
+		facing += stretch * 0.67
 	var target := attention if looking else Vector3(-0.51, 1.45, 0.28)
 	var yaw := atan2(target.x - actor.position.x, target.z - actor.position.z)
 	if looking or watch:
@@ -154,6 +160,10 @@ func animate(h, t: float, watch: bool, alert: bool, tense: float, dt: float):
 	h.head.rotation.z = sin(t * 1.2) * 0.06 + (0.16 * tense if watch else 0.0)
 	h.head.rotation.x = 0.19 if activity == "kitchen" and not (watch or walking or looking) else 0.0
 	h.head.position.y = 1.63 + sin(t * 2) * 0.018 + (0.023 * absf(sin(stride)) if walking else 0.0)
+	if stretch > 0:
+		h.head.rotation.y = lerp_angle(h.head.rotation.y, 0.66, stretch)
+		h.head.rotation.z -= 0.28 * stretch
+		h.head.rotation.x += 0.25 * stretch
 	if chair.visible:
 		bill.rotation.x = -0.21 + 0.04 * sin(t * 2.7)
 		bill.position.y = 1.065 + sin(t * 2.7) * 0.012
@@ -185,7 +195,7 @@ func animate(h, t: float, watch: bool, alert: bool, tense: float, dt: float):
 		elif activity == "welcome":
 			dir = Vector3(0.51, 0.59 + 0.22 * sin(t * 8), 0.22) if i == 1 else keys.position - arm.position
 		elif activity == "yoga":
-			dir = Vector3(side, 0.74 + 0.62 * sin(t * 1.45), 0.0)
+			dir = Vector3(side, 0.74 + 0.62 * sin(t * 1.45) + side * stretch, 0.18 * stretch)
 		elif activity == "sweep":
 			dir = actor.to_local(broom.to_global(Vector3(0, 0.86 + i * 0.38, 0))) - arm.position
 		elif activity == "kitchen":

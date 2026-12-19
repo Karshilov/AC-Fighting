@@ -8,6 +8,15 @@ const FACE := '<path d="M16 20v3m16-3v3" stroke-width="3.5"/><path d="M11 26h3m2
 const PUFF := '<path fill="#bde6ff" d="M13 32C1 32 1 17 11 16C14 1 34 1 36 15C46 14 49 31 36 32Z"/><path stroke="none" fill="#fff" d="M7 23Q7 17 14 18C15 4 33 4 34 17Q43 16 41 24Q35 29 7 23"/>'
 const SUN_FACE := '<circle cx="24" cy="24" r="15" fill="#ffb235"/><circle cx="24" cy="22" r="12" fill="#ffe37a" stroke="none"/><path stroke="#ffcd49" stroke-width="4" d="M24 3v3m0 36v3M3 24h3m36 0h3M9 9l2 2m26 26l2 2M9 39l2-2m26-26l2-2"/>'
 const ART := {
+	"zone":
+	"""<circle cx="24" cy="24" r="20" fill="#ff9351"/>
+	<path fill="none" d="M5 24h38M24 5v38M9 11c12 6 12 20 0 26M39 11c-12 6-12 20 0 26"/>
+	<path stroke="#ffe7aa" stroke-width="3" d="M17 10q-5 2-7 8" fill="none"/>""",
+	"freeze":
+	"""<path d="M12 7h24l6 6v24l-6 6H12l-6-6V13Z" fill="#70dbed"/>
+	<path d="M12 10h22l4 4v18l-5 5H13l-4-4V14Z" fill="#cefaff" stroke="none"/>
+	<path d="m12 18 6 4-6 3m24-7-6 4 6 3M16 31l4-3 4 3 4-3 4 3" fill="none"/>
+	<path stroke="white" d="M12 14h9M13 17h3M32 35h3"/>""",
 	"broom":
 	"""<path d="M23 25 38 5q4-2 5 3L28 29" fill="#e89954"/>
 		<path d="M23 20Q17 27 6 28q6 12 22 16l6-15Z" fill="#ffce5c"/>

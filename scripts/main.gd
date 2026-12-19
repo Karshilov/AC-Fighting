@@ -23,6 +23,7 @@ const WELCOME := [
 	["阿姨", "叔叔和我都挺大方的。住在这儿就当自己家，有什么需要尽管开口。"],
 	["阿姨", "来，钥匙拿好。先去放行李吧，晚点儿咱们群里聊！"]
 ]
+const ScreenPlay = preload("res://scripts/screen_play.gd")
 const HOLD := 2.1
 const SIGNAL := 2.15
 const WINDOW := 5.0
@@ -41,6 +42,8 @@ var keepsake := ""
 var dialogue := []
 var line := 0
 var cover_time := 0.0
+var pickup: ScreenPlay
+var yoga_hold := false
 var return_view := Transform3D.IDENTITY
 var time := 0.0
 var glance := 0.0
@@ -242,7 +245,11 @@ func notify(s: String):
 func _notification(what):
 	if what != NOTIFICATION_APPLICATION_FOCUS_OUT or testing:
 		return
-	if screen == "cover" and state.guarding():
+	if screen == "pickup":
+		pickup.restore_view(self)
+		pickup = null
+		show_screen("pause")
+	elif screen == "cover" and state.guarding():
 		# Leaving the application during the signal should never burn a favor.
 		restore_cover_view()
 		show_screen("pause")
@@ -257,6 +264,15 @@ func _input(event):
 
 
 func handle_input(event):
+	if screen == "pickup":
+		if event is InputEventKey and not event.echo:
+			if event.keycode == KEY_ESCAPE and event.pressed:
+				pickup.outcome = "abort"
+			elif event.keycode == KEY_E:
+				pickup.press(event.pressed)
+		elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			pickup.press(event.pressed)
+		return
 	if screen == "phone" and hud.phone.scroll(event, state):
 		hud.queue_redraw()
 		return
@@ -355,6 +371,10 @@ func handle_input(event):
 					show_screen(room_return)
 				"settings":
 					show_screen(settings_return)
+				"rally":
+					show_screen("ac")
+				"badges":
+					show_screen("pause" if state.ending.is_empty() else "ending")
 				"coord":
 					show_screen("phone")
 				"report":
@@ -379,6 +399,8 @@ func handle_input(event):
 				return
 			if k == KEY_E:
 				reach(true)
+			if k == KEY_R and can_rally():
+				show_screen("rally")
 			if k == KEY_Q and state.aunt_present():
 				if state.guarding() and "booked" not in state.used:
 					show_screen("coord")
@@ -388,6 +410,8 @@ func handle_input(event):
 					notify(Lang.t("等她站定，室友才能过去搭话。"))
 				else:
 					start_cover()
+		elif screen == "rally" and k == KEY_P and state.available("lookout"):
+			select("lookout")
 		elif screen == "plunge":
 			if k in [KEY_SPACE, KEY_E]:
 				hit()
@@ -525,6 +549,54 @@ func finish_sleep():
 		sound.play("start")
 
 
+func can_rally() -> bool:
+	return state.crew.available(state) and house.routine.route.is_empty() and not holding
+
+
+func start_play(volunteer: bool):
+	if screen != "rally" or not can_rally():
+		return
+	pickup = ScreenPlay.new(self, volunteer)
+	show_screen("pickup")
+	pickup.stage(self, 0, false, false)
+	sound.play("knock")
+
+
+func advance_play(dt: float):
+	pickup.tick(self, dt)
+	if pickup.outcome.is_empty():
+		return
+	var earned := state.crew.badges.size()
+	pickup.restore_view(self)
+	state.crew.settle(state, pickup)
+	var result := pickup.outcome
+	pickup = null
+	reset_glance()
+	commit()
+	sound.play("switch" if result == "on" else "dark" if result == "caught" else "shut")
+	if screen == "play":
+		var summary := Lang.t("本次出力 %d/5   ·   暂停查看配合记录") % state.crew.last.size()
+		var awards := new_badges(earned)
+		notify(summary if awards.is_empty() else awards)
+
+
+func new_badges(before: int) -> String:
+	var names := PackedStringArray()
+	for id in state.crew.badges.slice(before):
+		names.append(Lang.t(Lease.Crew.BADGES[id]))
+	return "    /    ".join(names)
+
+
+func yoga_blind() -> bool:
+	return (
+		state.activity() == "yoga"
+		and house.routine.route.is_empty()
+		and not alert
+		and not watching
+		and house.routine.stretch > 0.82
+	)
+
+
 func start_cover():
 	cover_time = 0
 	return_view = camera.global_transform
@@ -613,7 +685,9 @@ func advance_clock(dt: float):
 func _process(dt):
 	hint_time -= dt
 	var live := screen in ["play", "ac", "plunge"]
-	sound.soundtrack(dt, state.tension(), live or screen in ["title", "story", "cover"], screen == "ac")
+	sound.soundtrack(
+		dt, state.tension(), live or screen in ["title", "story", "cover", "pickup"], screen == "ac"
+	)
 	var routine := house.routine
 	sound.listen(
 		dt, house.aunt, "walk" if not routine.route.is_empty() else routine.activity, alert, watching, live
@@ -626,7 +700,9 @@ func _process(dt):
 		if house.people.answering >= 0 or screen in CHAT:
 			time += dt
 		house.people.arrange(state, time)
-	if screen == "cover":
+	if screen == "pickup":
+		advance_play(dt)
+	elif screen == "cover":
 		time += dt
 		animate_cover(dt)
 	elif screen == "story" and routine.activity == "welcome":
@@ -664,6 +740,7 @@ func _process(dt):
 		if screen == "plunge":
 			angle += dt * 3.2
 		if screen == "ac" and holding:
+			yoga_hold = yoga_hold and yoga_blind()
 			progress += dt
 			if watching:
 				execute("caught")
@@ -794,12 +871,21 @@ func reach(pressed: bool):
 		if holding:
 			return
 		holding = true
+		yoga_hold = yoga_blind()
 		if watching or state.guarding():
 			execute("caught")
 		elif (
 			state.aunt_present()
 			and not alert
-			and randf() < 0.22 + 0.3 * state.tension() + 0.055 * state.meter.level
+			and (
+				randf()
+				< (
+					0.22
+					+ 0.3 * state.tension()
+					+ 0.055 * state.meter.level
+					+ 0.08 * state.crew.suspicion[state.room]
+				)
+			)
 		):
 			# A click may interrupt a stretch, but always leave a warning window.
 			glance_period = minf(glance_period, glance + state.warning() + 0.19)
@@ -818,6 +904,7 @@ func hit():
 
 
 func execute(id: String, after := "play"):
+	var earned := state.crew.badges.size()
 	var old_time := state.clock_text()
 	var before_ac := state.ac
 	var wet := state.carpet == Lease.Carpet.DAMP
@@ -838,9 +925,13 @@ func execute(id: String, after := "play"):
 			elapsed_hint_time = 3.2
 		if id == "assist":
 			reset_glance()
+		elif id == "ac" and screen == "ac" and holding and progress >= HOLD and yoga_hold:
+			state.crew.unlock("yoga")
 		commit(after)
 		if screen == "ending":
 			return
+		if state.crew.badges.size() > earned:
+			notify(new_badges(earned))
 		if id in ["ac", "assist", "off"] or (id == "quiet" and before_ac):
 			sound.play("switch")
 		elif id == "drain":
@@ -866,6 +957,8 @@ func change_language(english: bool):
 
 func select(id: String):
 	match id:
+		"take_switch", "take_call":
+			start_play(id == "take_switch")
 		"copy_report":
 			if not testing:
 				DisplayServer.clipboard_set("\n".join(hud.report_lines()))
@@ -912,7 +1005,7 @@ func select(id: String):
 		"answer_a", "answer_b":
 			execute(id, "reply")
 		"lookout", "book_cover", "cover_shift":
-			execute(id, "phone")
+			execute(id, "rally" if screen == "rally" else "phone")
 			sound.play("notify")
 		"give_back", "steal", "order", "join_event":
 			execute(id)

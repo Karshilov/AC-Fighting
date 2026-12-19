@@ -4,6 +4,7 @@ extends RefCounted
 const START := 16.0 * 60
 const MIDNIGHT := 24.0 * 60
 const CLOCK_RATE := 1.0
+const Crew = preload("res://scripts/crew.gd")
 const Watch = preload("res://scripts/power_watch.gd")
 const Chat = preload("res://scripts/house_chat.gd")
 const Stories = preload("res://scripts/house_stories.gd")
@@ -112,6 +113,7 @@ const ACTIVITIES := ["yoga", "kitchen", "sweep"]
 const NEIGHBORS := ["小夏", "阿杰", "安安", "小宇", "阿洛"]
 const FAN_NEWS := "室友  ·  小风扇到啦！还有张凉席，睡不着就来敲门吧。"
 var stories := Stories.new()
+var crew := Crew.new()
 var meter := Watch.new()
 var chat := Chat.new()
 var guest_nights := 0
@@ -266,6 +268,7 @@ func move_in(id: int):
 		message = "B01  ·  风机就在隔壁。楼上开冷气，这里又冷又响。"
 	record()
 	chat.welcome(self)
+	crew.invite(self)
 
 
 func record():
@@ -374,7 +377,12 @@ func speed() -> float:
 
 
 func snapshot() -> Dictionary:
-	var result := {"stories": stories.snapshot(), "meter": meter.snapshot(), "chat": chat.snapshot()}
+	var result := {
+		"crew": crew.snapshot(),
+		"stories": stories.snapshot(),
+		"meter": meter.snapshot(),
+		"chat": chat.snapshot()
+	}
 	for key in SAVE_FIELDS:
 		result[key] = get(key)
 	return result.duplicate(true)
@@ -436,6 +444,10 @@ func restore(data: Dictionary) -> bool:
 		restored_meter.since = data.day
 		if data.has("history"):
 			restored_chat.migrate(data.history)
+	var restored_crew := Crew.new()
+	if data.has("crew") and (not restored_crew.restore(data.crew) or restored_crew.last_day > data.day):
+		return false
+	crew = restored_crew
 	stories = restored
 	meter = restored_meter
 	chat = restored_chat
@@ -524,6 +536,8 @@ func available(id: String, person := -1) -> bool:
 			return not guarding() and "lookout" not in used and "tried" not in used and not ac
 		"ac":
 			return can_touch_switch() and not guarding()
+		"teammate_caught":
+			return can_touch_switch() and aunt_present() and not guarding() and person == stories.lounge(self)
 		"caught":
 			return can_touch_switch() and aunt_present()
 		"assist":
@@ -673,6 +687,7 @@ func act(id: String, person := -1) -> bool:
 			used.erase("booked")
 			message = "室友  ·  她转回来了。想再试一次，得重新约我。"
 		"ac", "assist":
+			crew.streak = 0
 			ac = true
 			if "tried" not in used:
 				used.append("tried")
@@ -689,16 +704,23 @@ func act(id: String, person := -1) -> bool:
 			else:
 				message = "咔哒。客厅降到了 74°F。"
 			respond(randf())
-		"caught":
+		"caught", "teammate_caught":
+			crew.caught(self, person if id == "teammate_caught" else room)
 			if "spotted" not in used:
 				used.append("spotted")
 			if "tried" not in used:
 				used.append("tried")
+			if id == "teammate_caught":
+				message = "室友  ·  她记住我了。下次换你去按，我来引她。"
+				record()
+				return true
 			caught += 1
 			change(0, -CAUGHT)
 			message = "阿姨  ·  你也在调时间呀？那个是空调哦。" if tension() < 0.5 else "阿姨  ·  @你  刚才站在那儿多久了？"
 			if guarding():
 				message = "阿姨  ·  @你  我就坐在你身后。还要我替你按吗？"
+			elif "pickup" not in used and crew.suspicion[room] == 1:
+				crew.invite(self)
 		"perfect", "plunge":
 			chores = false
 			dirt = maxi(0, dirt - 8)
@@ -766,6 +788,7 @@ func tick(minutes: float):
 		and (day == 1 or randf() < 0.64)
 	):
 		ac = true
+		crew.streak = 0
 		used.append("blower")
 		message = "楼上  ·  地毯还没干吧？我开冷气，你再忙一阵就能干。" if carpet == Carpet.DAMP else "楼上  ·  晒得像烤箱，空调我先开了哈。"
 		record()
@@ -936,6 +959,7 @@ func choose(stay: bool) -> void:
 
 
 func next_day() -> void:
+	crew.cool_off(self)
 	meter.rollover(self)
 	var tossed := stock and "safe" not in used and not away() and randf() < toss_percent() / 100.0
 	var breakfast := breakfast_gain()
@@ -1008,3 +1032,4 @@ func next_day() -> void:
 		record()
 	stories.morning(self, joined)
 	meter.brief(self)
+	crew.invite(self)

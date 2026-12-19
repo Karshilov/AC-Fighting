@@ -1,5 +1,6 @@
 extends Control
 
+const TeamPanel = preload("res://scripts/ui/team_panel.gd")
 const Album = preload("res://scripts/ui/album.gd")
 const StoryPanel = preload("res://scripts/ui/story_panel.gd")
 const Lang = preload("res://scripts/i18n/language.gd")
@@ -17,6 +18,7 @@ const OUTLINE := Color("112d38")
 const WARM := Color("ffae66")
 const WEATHER_ICONS := ["wind", "sun", "music", "rain", "storm"]
 const MENU_ICONS := {
+	"rally": "chat",
 	"report": "list",
 	"coord": "chat",
 	"invite": "chat",
@@ -55,6 +57,9 @@ const MENU_ICONS := {
 	"ending": "day"
 }
 const BUTTON_ICONS := {
+	"badges": "favor",
+	"take_switch": "snow",
+	"take_call": "chat",
 	"report": "list",
 	"copy_report": "chat",
 	"coord": "alert",
@@ -254,7 +259,10 @@ func button(rect: Rect2, title: String, id: String, enabled := true, primary := 
 	if id in BUTTON_ICONS:
 		icon(BUTTON_ICONS[id], p.x + 72, p.y + 25, 37, 1.0 if enabled or game.screen == "shop" else 0.58)
 		tx += 43
-	if game.screen == "rooms" and id != "random":
+	if game.screen == "rally" and not detail.is_empty():
+		txt(tx, p.y + 32, title, 19, text_color, false, true, 214)
+		txt(tx + 222, p.y + 32, detail, 16, SEA, false, false, rect.end.x - tx - 264)
+	elif game.screen == "rooms" and id != "random":
 		txt(tx, p.y + 33, title, 20, text_color, false, true, 139)
 		txt(tx + 145, p.y + 32, detail, 17, SEA, false, false, rect.end.x - tx - 188)
 	elif game.screen == "shop" and id != "play":
@@ -456,6 +464,8 @@ func refresh():
 	if game.screen in StoryPanel.SCREENS:
 		StoryPanel.fill(self, game, s)
 	match game.screen:
+		"rally":
+			TeamPanel.plan(self, s)
 		"guide":
 			floor_map.open(game.floor_id())
 		"rooms":
@@ -685,6 +695,7 @@ func refresh():
 				[Lang.t("继续游戏"), "play"],
 				[Lang.t("设置  /  Settings"), "settings"],
 				[Lang.t("试玩记录"), "report"],
+				[Lang.t("配合记录"), "badges"],
 				[Lang.t("重新入住"), "playagain"],
 				[Lang.t("保存并退出"), "quit"]
 			]
@@ -863,7 +874,12 @@ func refresh():
 					var note: String = s.stories.farewell(i)
 					if note != "":
 						lines.append(Lang.t(s.NEIGHBORS[i]) + "  ·  " + Lang.t(note))
-			options = [[Lang.t("重新入住"), "new"], [Lang.t("试玩记录"), "report"], [Lang.t("退出游戏"), "quit"]]
+			options = [
+				[Lang.t("重新入住"), "new"],
+				[Lang.t("试玩记录"), "report"],
+				[Lang.t("配合记录"), "badges"],
+				[Lang.t("退出游戏"), "quit"]
+			]
 	var raw_lines := lines
 	lines = []
 	for line in raw_lines:
@@ -878,6 +894,7 @@ func title():
 	block(Rect2(x, y, 320 if Lang.english else 263, 40), SUN, 20)
 	icon("sun", x + 26, y + 20, 34)
 	txt(x + 49, y + 27, Lang.t("芝加哥北郊   /   盛夏"), 19, INK)
+	txt(x + 2, y - 26, Lang.t("根据真实事件改编。为使剧情合理，我们降低了现实的荒诞程度。"), 17, MILK, false, false, 736)
 	var title_size := 76 if Lang.english else 96
 	var title_width := title_font.get_string_size(Lang.t("北郊"), HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
 	for i in [1, 0]:
@@ -1254,6 +1271,8 @@ func timing():
 				. get("walk" if not game.house.routine.route.is_empty() else s.activity(), ["", ""])
 			)
 			cue = Lang.t("她往这边看了。") if game.watching else Lang.t(sounds[int(game.alert)])
+		if game.yoga_blind():
+			cue = Lang.t("她转身拉伸了…")
 		icon("alert" if danger else ("aunt" if s.aunt_present() else "cold"), x - 299, y + 41, 48)
 		txt(x - 256, y + 50, cue, 25, RED if danger else MINT, false, true)
 		var remain: float = maxf(0, game.HOLD - game.progress)
@@ -1270,8 +1289,12 @@ func timing():
 			txt(x - 231, y + 178, Lang.t("请室友掩护并开机"), 18, MILK, false, false, 157)
 			icon("favor", x - 51, y + 171, 31)
 			txt(x - 30, y + 178, "×%d" % s.favors, 19, LILAC)
-		icon("time", x + 118, y + 170, 29)
-		txt(x + 140, y + 178, s.clock_text(), 18, SUN)
+		if game.can_rally():
+			cap(x + 59, y + 171, "R", 30, SUN)
+			txt(x + 104, y + 178, Lang.t("挡拆一波"), 18, SUN)
+		else:
+			icon("time", x + 118, y + 170, 29)
+			txt(x + 140, y + 178, s.clock_text(), 18, SUN)
 		if not s.aunt_present() or not game.house.routine.route.is_empty():
 			txt(x - 215, y + 178, Lang.t("客厅目标温度 74°F"), 19, SKY)
 	else:
@@ -1308,6 +1331,10 @@ func _draw():
 	buttons.clear()
 	if game.screen == "title":
 		title()
+	elif game.screen == "badges":
+		TeamPanel.record(self, game.state)
+	elif game.screen == "pickup":
+		TeamPanel.live(self, game)
 	elif game.screen == "phone":
 		phone.draw(self, game.state)
 	elif game.screen == "cover" and game.state.guarding() and game.cover_time >= game.SIGNAL:

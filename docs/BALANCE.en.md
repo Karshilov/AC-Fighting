@@ -26,10 +26,10 @@ Each cell shows the percentage reaching night 40 and the median score among fini
 
 | Strategy | 101 | 201 | B01 |
 | --- | --- | --- | --- |
-| `casual` | 94.7% · 113 | 23.2% · 95 | 100.0% · 125 |
+| `casual` | 94.5% · 113 | 22.9% · 95 | 100.0% · 125 |
 | `social` | 100.0% · 172 | 100.0% · 171 | 100.0% · 169 |
 | `team` | 99.8% · 147 | 94.1% · 121 | 100.0% · 129 |
-| `curtains` | 99.8% · 136 | 91.4% · 111 | 100.0% · 125 |
+| `curtains` | 99.8% · 136 | 91.2% · 111 | 100.0% · 125 |
 | `regular` | 100.0% · 186 | 100.0% · 188 | 100.0% · 184 |
 | `no_chat` | 100.0% · 186 | 100.0% · 185 | 100.0% · 183 |
 | `planner` | 100.0% · 188 | 100.0% · 191 | 100.0% · 187 |
@@ -37,7 +37,7 @@ Each cell shows the percentage reaching night 40 and the median score among fini
 | `rush` | 0.0% · - | 0.0% · - | 0.0% · - |
 | `no_help` | 100.0% · 188 | 100.0% · 191 | 0.0% · - |
 
-**Room 201.** Each group used 512 seeds. The basic `casual` routine skips arranged cover, curtains and fans. It reached night 30 in 96.9% of runs and night 40 in 23.2%. The `team` variant changes only guard-night coordination, spending a favor or promising a shift when cooling is needed. It finished 94.1%. Using curtains and a breeze without arranging cover (`curtains`) finished 91.4%. Regular routines already manage favors, buy fans and clean. Removing guard-night bookings from that routine (`no_chat`) still allowed completion, with a median 201 score of 185 compared with 188. These results describe simulated choices.
+**Room 201.** Each group used 512 seeds. The basic `casual` routine skips arranged cover, curtains and fans. It reached night 30 in 96.3% of runs and night 40 in 22.9%. The `team` variant changes only guard-night coordination, spending a favor or promising a shift when cooling is needed. It finished 94.1%. Using curtains and a breeze without arranging cover (`curtains`) finished 91.2%. Regular routines already manage favors, buy fans and clean. Removing guard-night bookings from that routine (`no_chat`) still allowed completion, with a median 201 score of 185 compared with 188. These results describe simulated choices.
 
 The `social` profile uses the same 90-second exploration allowance as the basic routine. It collects finds as they appear, returns the badge and joins all invitations. It talks to the lounge roommate every third day from day 1, recreates the photo once eligible and tries delivery at 72 health or lower or 70 mood or lower. It also arranges cover on guard nights. Other profiles skip the finds, heart-to-hearts and invitations. Comparing profiles measures the combined effect of those choices.
 
@@ -75,7 +75,7 @@ Start with $20. Another $12 arrives on days 8, 15, 22, 29 and 36 for a total of 
 
 ## Reproduce
 
-Timing errors are model assumptions. The three levels use standard deviations of 92, 68 and 44 milliseconds for plunging, applied to the game's needle speed and current green zone. Base risks for switching on AC while Auntie is home are 20%, 10% and 3.5%, adjusted for health warnings and tension. The simulator assumes a missed guard distraction in 15% of ordinary attempts and 4% of skilled attempts. Most planners witness the shutoff. The playable game uses actual timing without a random failure roll. The model does not measure the camera, lookout warnings or human reaction to audio. Test actual difficulty with new players.
+Timing errors are model assumptions. The three levels use standard deviations of 92, 68 and 44 milliseconds for plunging, applied to the game's needle speed and current green zone. Base risks for switching on AC while Auntie is home are 20%, 10% and 3.5%, adjusted for health warnings, tension and personal suspicion. Each suspicion mark adds 0.08 times the base risk in this model. None of the 24 profiles plays the new R sequence. Scene tests exercise those timings separately. The simulator assumes a missed guard distraction in 15% of ordinary attempts and 4% of skilled attempts. Most planners witness the shutoff. The playable game uses actual timing without a random failure roll. The model does not measure the camera, lookout warnings or human reaction to audio. Test actual difficulty with new players.
 
 In the CSV, `avg_guard_nights` counts days on guard per run and `avg_guard_starts` counts those days with a successful start. The columns `d30_pct` and `d40_pct` use all starts. For comparison, `mean30_all` and `mean40_all` count runs that fell short as zero. This convention leaves in-game scoring unchanged. `p10_finish` through `p90_finish` include only 40-night finishers. A dash means nobody finished. Purchase day is zero for non-buyers, so the mean includes them. Wet nights describe the whole house. Only B01 suffers the mildew cost.
 

@@ -59,6 +59,7 @@ Press E by your bed or an invited sleeping mat to turn in early. Midnight ends t
 | E or left click | Interact, slide your door, knock or advance dialogue. Esc skips a scene |
 | Hold left click at the thermostat | Hold for 2.1 seconds to start the AC. Let go early to admire the painting if Auntie turns around |
 | Q at the thermostat | Spend a favor for cover on ordinary days. When Auntie guards the switch, book cover first and operate it yourself on cue |
+| R at the thermostat | Join a pick and roll when invited. Take the switch or call Auntie over. Press P to enlist a lookout before the first try |
 | Space or left click | Plunge as the needle crosses the green zone |
 | Tab or M | Toggle the house map |
 | Q / E, left / right arrows or wheel on the map | Preview floors. You can also click floor tabs |
@@ -78,6 +79,12 @@ Look beside the fruit bowl in the kitchen. Press E on a glint to inspect a find,
 Press **P** for messages on the left and your meter and actions on the right. Purple bubbles are for roommates only. Scroll with the wheel or arrow keys. On ordinary evenings, ask for a free lookout to get an earlier warning on your first attempt.
 
 If Auntie brings a chair to the thermostat, she'll stay all evening. In roommate chat, spend a favor or cover a morning shift to arrange one distraction. Allow 15 game minutes. Press **E** at the thermostat, then **Q**. Wait for the chime and countdown. Within five seconds, hold left click or E for 2.1 uninterrupted seconds. Esc or a timeout uses up the attempt.
+
+### Who takes the heat tonight?
+
+Try it on night one. Press **P** to enlist a lookout, then **E → R** at the thermostat. Take the switch yourself or distract Auntie for a volunteer. When the signal sounds, hold E or left click for 2.1 seconds at the switch, or tap once to call her over. You get one free attempt on nights with an invitation. Backing out after choosing roles uses it up. Guard nights still require a booking.
+
+Open **Team plays** from pause or the ending screen to see who helped on the last play, who is on Auntie's radar and five hidden achievements for this lease. Each catch adds one personal mark. A clean night clears one. A familiar face attracts her attention faster at the switch and buys extra time as a distraction.
 
 ## Life in the house
 

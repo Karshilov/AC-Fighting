@@ -269,13 +269,18 @@ func picture(p: Vector3, s: float, angle := 0.0):
 func living():
 	picture(Vector3(-1.34, 1.69, 0.14), 0.78)
 	var unit := group(Vector3(-0.51, 1.47, 0.19))
-	box(Vector3.ZERO, Vector3(0.61, 0.46, 0.12), TRIM, unit)
-	box(Vector3(0, 0.035, 0.066), Vector3(0.52, 0.265, 0.014), "264951", unit)
-	lcd = label3("86°F", Vector3(0, 0.042, 0.081), 0.15, "a5ffd8", unit)
-	for i in 3:
-		box(
-			Vector3((i - 1) * 0.17, -0.152, 0.068), Vector3(0.11, 0.047, 0.026), [GREEN, GOLD, PEACH][i], unit
-		)
+	# A hinged cover, recessed LCD and two temperature keys.
+	box(Vector3.ZERO, Vector3(0.65, 0.55, 0.104), "c2bbaa", unit)
+	box(Vector3(0, 0.152, 0.04), Vector3(0.64, 0.228, 0.043), TRIM, unit)
+	box(Vector3(0, -0.116, 0.043), Vector3(0.64, 0.29, 0.047), "f6f3e7", unit)
+	box(Vector3(-0.083, 0.147, 0.066), Vector3(0.389, 0.154, 0.014), "c0bdb0", unit)
+	box(Vector3(-0.083, 0.147, 0.074), Vector3(0.36, 0.13, 0.008), "92a493", unit)
+	lcd = label3("86°F", Vector3(-0.083, 0.148, 0.081), 0.094, "213530", unit)
+	for side in [-1, 1]:
+		box(Vector3(0.213, 0.148 + side * 0.049, 0.068), Vector3(0.121, 0.065, 0.025), "e6e1cf", unit)
+		label3("+" if side > 0 else "−", Vector3(0.213, 0.147 + side * 0.049, 0.083), 0.048, WOOD, unit)
+	for i in 7:
+		box(Vector3(-0.24 + i * 0.017, -0.213, 0.068), Vector3(0.007, 0.039, 0.005), "b6b3a2", unit)
 	spot("ac", unit.position + Vector3(0, 0, 0.08))
 	var note := group(Vector3(-0.55, 1.98, 0.148))
 	dynamic.note = note

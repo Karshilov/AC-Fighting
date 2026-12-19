@@ -303,7 +303,13 @@ func play_day():
 		var miss: float = 0.0 if profile == "expert" else (0.035 if skilled else 0.20 if casual else 0.10)
 		if not casual and s.available("assist") and (not skilled or s.favors > 1 or basement):
 			s.act("assist")
-		elif s.aunt_present() and risk < miss * (1.45 - s.warning() * 0.35 + s.tension() * 0.5):
+		elif (
+			s.aunt_present()
+			and (
+				risk
+				< miss * (1.45 - s.warning() * 0.35 + s.tension() * 0.5 + 0.08 * s.crew.suspicion[s.room])
+			)
+		):
 			s.act("caught")
 		else:
 			s.act("ac")
