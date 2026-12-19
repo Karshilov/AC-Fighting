@@ -26,6 +26,9 @@ func shot(id: String):
 		var menu := str([game.hud.heading, game.hud.lines, game.hud.options, game.hud.stats])
 		check(han.search(menu) == null, "untranslated menu: " + id + " " + menu)
 		check(han.search(Lang.message(game.state.message)) == null, "untranslated message: " + id)
+		if game.screen == "phone":
+			for row in game.state.chat.posts:
+				check(han.search(Lang.message(row[2])) == null, "untranslated chat: " + row[2])
 	if game.screen not in ["title", "guide", "play", "pack", "plunge", "ac"]:
 		for line in game.hud.lines:
 			check(
@@ -441,6 +444,7 @@ func run():
 	await check_continuity()
 	await check_stories()
 	await check_invitations()
+	await check_power_watch()
 	game.queue_free()
 	await create_timer(0.55).timeout
 	print("Scene checks finished: ", failures, " failures")
@@ -790,6 +794,10 @@ func check_stories():
 	game.finish_sleep()
 	check(game.screen == "ending", "regular ending after the group photo")
 	await shot("farewell")
+	key(KEY_2)
+	await shot("report_end")
+	key(KEY_ESCAPE)
+	check(game.screen == "ending", "return to ending from report")
 
 
 func check_invitations():
@@ -817,3 +825,133 @@ func check_invitations():
 		game.commit()
 		await shot("news%d" % index)
 	check(count == 6, "full season of invitations")
+
+
+func check_power_watch():
+	game.start_game(false, 0)
+	var s = game.state
+	var h = game.house
+	key(KEY_P)
+	await shot("phone_new")
+	game.select("lookout")
+	await shot("phone_lookout")
+	check(s.has_lookout() and s.chat.unread == 0 and not s.available("lookout"), "ask for early signal")
+	key(KEY_P)
+	for i in 3:
+		s.agreed = true
+		check(s.act("ac"), "ordinary startup")
+		s.next_day()
+		if i == 1:
+			game.start_evening()
+			game.commit()
+			key(KEY_P)
+			await shot("meter_warning")
+			key(KEY_P)
+	game.start_evening()
+	game.commit()
+	game._process(0.2)
+	check(
+		s.guarding() and s.day == 4 and h.routine.chair.visible and game.watching,
+		"chair watch after three nights"
+	)
+	await pose(Vector3(-0.46, 0, 1.12), Vector3(-0.51, 1.12, 3.52))
+	await shot("guard_chair")
+	check(s.chat.unread > 0 and game.sound.last_action == "guard", "guard cues")
+	key(KEY_P)
+	await shot("guard_phone")
+	var frozen: float = s.minute
+	key(KEY_UP)
+	await shot("phone_scroll")
+	check(game.hud.phone.offset > 0 and s.chat.unread == 0 and s.minute == frozen, "history and paused phone")
+	key(KEY_ESCAPE)
+	await pose(Vector3(-0.51, 0, 1.74), h.targets.ac)
+	check(game.focus == "ac", "guarded switch reachable")
+	key(KEY_E)
+	await shot("guard_switch")
+	game._process(66.0)
+	check(s.activity() == "guard" and game.watching and h.routine.route.is_empty(), "hour cannot end watch")
+	mouse(true)
+	mouse(false)
+	check(s.caught == 1 and not s.ac and game.screen == "play", "caught reaching directly")
+	key(KEY_E)
+	key(KEY_Q)
+	await shot("guard_book")
+	check(game.screen == "coord", "Q without a plan opens chat")
+	key(KEY_1)
+	await shot("guard_ready")
+	check(s.available("assist") and s.favors == 0 and not s.ac, "favor spent only at booking")
+	key(KEY_P)
+	key(KEY_E)
+	key(KEY_Q)
+	game._process(1.38)
+	await shot("guard_cover")
+	check(game.screen == "cover" and h.people.visitor == s.cover_person(), "roommate from chat distracts")
+	key(KEY_ESCAPE)
+	check(not s.ac and not s.available("assist") and game.screen == "play", "Escape cannot skip timing")
+	key(KEY_E)
+	key(KEY_Q)
+	await shot("guard_shift")
+	key(KEY_2)
+	check(s.debt and s.available("assist"), "arrange with no favors")
+	game.start_game(true)
+	s = game.state
+	check(s.guarding() and s.debt and s.available("assist") and s.chat.unread == 0, "resume booked watch")
+	await pose(Vector3(-0.51, 0, 1.77), h.targets.ac)
+	key(KEY_E)
+	key(KEY_Q)
+	mouse(true)
+	game._process(2.18)
+	mouse(false)
+	check(game.screen == "cover" and game.progress == 0, "no progress before signal")
+	mouse(true)
+	game._process(1.2)
+	await shot("guard_signal")
+	mouse(false)
+	check(game.progress == 0 and not s.ac, "release interrupts hold")
+	key(KEY_E)
+	game._process(2.16)
+	check(
+		s.ac and not s.available("assist") and game.screen == "play" and h.people.visitor < 0,
+		"timed cover success"
+	)
+	game.execute("off")
+	s.favors = 2
+	game.execute("book_cover")
+	game.show_screen("ac")
+	key(KEY_Q)
+	game._process(8.0)
+	check(
+		not s.ac and not s.available("assist") and s.favors == 1, "timeout closes window without a free start"
+	)
+	game.finish_sleep()
+	check(
+		s.day == 5 and s.minute == 1080 and not s.guarding() and not h.routine.chair.visible,
+		"watch ends and shift honored"
+	)
+	check(s.meter.watches == 1 and s.meter.wins == 1 and s.meter.misses == 2, "record guard results")
+	s.chat.send(s.day, int(s.minute), "Roommate  ·  private test message")
+	key(KEY_ESCAPE)
+	await shot("pause_report")
+	key(KEY_3)
+	await shot("report")
+	check(
+		game.screen == "report" and not str(game.hud.report_lines()).contains("private test message"),
+		"report opens"
+	)
+	var before: Dictionary = s.snapshot()
+	key(KEY_1)
+	check(game.hint_time > 0 and s.snapshot() == before, "copy report without changing lease")
+	key(KEY_ESCAPE)
+	key(KEY_ESCAPE)
+	s.day = 15
+	s.discovered = true
+	s.stories.found = ["receipt"]
+	while s.day < 40 and s.stories.invitation(s).is_empty():
+		s.day += 1
+	s.apply_weather(4)
+	s.aunt_home = true
+	game.commit()
+	key(KEY_P)
+	await shot("phone_busy")
+	check(game.hud.options.size() == 7, "all phone actions accessible by keyboard")
+	key(KEY_P)

@@ -44,7 +44,8 @@ if /i "%action%"=="test" exit /b 0
 if not exist "%templates%\windows_release_x86_64.exe" call :install_template || exit /b 1
 "%godot%" --headless --path . --export-release Windows || exit /b 1
 "%godot%" --headless --path . --script tools/notices.gd || exit /b 1
-tar.exe -a -cf build\AC-Fighting-Windows.zip -C build AC-Fighting.exe NOTICE.txt || exit /b 1
+copy /Y docs\PLAYTEST.txt build\PLAYTEST.txt >nul || exit /b 1
+tar.exe -a -cf build\AC-Fighting-Windows.zip -C build AC-Fighting.exe NOTICE.txt PLAYTEST.txt || exit /b 1
 echo Ready: build\AC-Fighting-Windows.zip
 exit /b 0
 

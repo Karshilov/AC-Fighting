@@ -4,9 +4,13 @@ extends RefCounted
 const START := 16.0 * 60
 const MIDNIGHT := 24.0 * 60
 const CLOCK_RATE := 1.0
+const Watch = preload("res://scripts/power_watch.gd")
+const Chat = preload("res://scripts/house_chat.gd")
 const Stories = preload("res://scripts/house_stories.gd")
 const DRY_MINUTES := 45.0
 const DURATIONS := {
+	"book_cover": 15,
+	"cover_shift": 15,
 	"answer_a": 30,
 	"answer_b": 30,
 	"order": 35,
@@ -108,6 +112,8 @@ const ACTIVITIES := ["yoga", "kitchen", "sweep"]
 const NEIGHBORS := ["小夏", "阿杰", "安安", "小宇", "阿洛"]
 const FAN_NEWS := "室友  ·  小风扇到啦！还有张凉席，睡不着就来敲门吧。"
 var stories := Stories.new()
+var meter := Watch.new()
+var chat := Chat.new()
 var guest_nights := 0
 var invitation_used := false
 var carpet := Carpet.DRY
@@ -182,13 +188,36 @@ func duration(id: String) -> int:
 	return DURATIONS.get(id, 0)
 
 
+func guarding() -> bool:
+	return meter.guarding(self)
+
+
+func cover_person() -> int:
+	var visitor := (room + 1) % 4
+	while visitor in [room, stories.lounge(self)] or (room == 4 and visitor == 1):
+		visitor = (visitor + 1) % 4
+	return visitor
+
+
+func can_touch_switch() -> bool:
+	return not ac and ("cutoff" not in used or agreed)
+
+
+func has_lookout() -> bool:
+	return "lookout" in used and "tried" not in used and not guarding()
+
+
 func aunt_present() -> bool:
+	if guarding():
+		return true
 	# On some evenings she makes a short grocery run and comes back.
 	var errand := posmod(day * 7 + away_start, 4)
 	return aunt_home and not away() and not (day > 1 and errand < 2 and hour() == 18 + errand * 2)
 
 
 func activity() -> String:
+	if guarding():
+		return "guard"
 	if not aunt_present():
 		return "out"
 	var offset := 0 if day == 1 else posmod(away_start * 7 + day * 5, 3)
@@ -236,12 +265,14 @@ func move_in(id: int):
 	if room == 4:
 		message = "B01  ·  风机就在隔壁。楼上开冷气，这里又冷又响。"
 	record()
+	chat.welcome(self)
 
 
 func record():
 	var entry := HISTORY_ENTRY % [day, message]
 	if history.is_empty() or history.back() != entry:
 		history.append(entry)
+		chat.relay(day, int(minute), message)
 	if history.size() > 20:
 		history.pop_front()
 
@@ -331,7 +362,7 @@ func tension() -> float:
 
 
 func warning() -> float:
-	return 0.35 + hp * 0.015
+	return 0.35 + hp * 0.015 + (0.65 if has_lookout() else 0.0)
 
 
 func tolerance() -> float:
@@ -343,7 +374,7 @@ func speed() -> float:
 
 
 func snapshot() -> Dictionary:
-	var result := {"stories": stories.snapshot()}
+	var result := {"stories": stories.snapshot(), "meter": meter.snapshot(), "chat": chat.snapshot()}
 	for key in SAVE_FIELDS:
 		result[key] = get(key)
 	return result.duplicate(true)
@@ -396,7 +427,18 @@ func restore(data: Dictionary) -> bool:
 			return false
 	else:
 		restored.seed_id = hash([data.away_start, data.get("room", 0)])
+	var restored_meter := Watch.new()
+	var restored_chat := Chat.new()
+	if data.has("meter") or data.has("chat"):
+		if not restored_meter.restore(data.get("meter")) or not restored_chat.restore(data.get("chat")):
+			return false
+	else:
+		restored_meter.since = data.day
+		if data.has("history"):
+			restored_chat.migrate(data.history)
 	stories = restored
+	meter = restored_meter
+	chat = restored_chat
 	for key in keys:
 		set(key, data[key])
 	if history.is_empty():
@@ -422,6 +464,10 @@ func available(id: String, person := -1) -> bool:
 		return false
 	if minute >= MIDNIGHT or minute + duration(id) > MIDNIGHT:
 		return false
+	if id in Watch.BOOKING:
+		if not guarding() or not can_touch_switch() or "booked" in used or minute + duration(id) >= MIDNIGHT:
+			return false
+		return favors > 0 if id == "book_cover" else (not debt and day < 40)
 	if id in Stories.ACTIONS:
 		return stories.available(self, id, person)
 	if id in ["ask", "call", "trade", "join", "decline", "drain"]:
@@ -474,10 +520,16 @@ func available(id: String, person := -1) -> bool:
 		"pay":
 			return chores and money >= 10
 	match id:
-		"ac", "caught":
-			return not ac and ("cutoff" not in used or agreed)
+		"lookout":
+			return not guarding() and "lookout" not in used and "tried" not in used and not ac
+		"ac":
+			return can_touch_switch() and not guarding()
+		"caught":
+			return can_touch_switch() and aunt_present()
 		"assist":
-			return available("ac") and favors > 0 and aunt_present()
+			return can_touch_switch() and aunt_present() and ("booked" in used if guarding() else favors > 0)
+		"miss_cover":
+			return guarding() and "booked" in used
 		"wash", "swap":
 			return not laundry
 		"perfect", "plunge":
@@ -504,7 +556,11 @@ func skip_minutes(minutes: float):
 		minutes -= drying
 	if reaction and minutes > 0:
 		var seconds := minutes / CLOCK_RATE
-		var remaining := maxf(0.0, seconds - (WALK_TIME - elapsed))
+		# The compressor is still running during the walk to the switch.
+		var until_arrival := minf(minutes, maxf(0, WALK_TIME - elapsed) * CLOCK_RATE)
+		tick(until_arrival)
+		minutes -= until_arrival
+		var remaining := minutes / CLOCK_RATE
 		if advance(seconds) and reaction == 3:
 			advance(remaining)
 	tick(minutes)
@@ -516,6 +572,10 @@ func act(id: String, person := -1) -> bool:
 	# Skip the time spent doing a chore before applying its result. Water can't
 	# start evaporating during the joint cleanup itself.
 	skip_minutes(duration(id))
+	if id in Watch.BOOKING or id == "lookout":
+		meter.arrange(self, id)
+		record()
+		return true
 	if id in Stories.ACTIONS:
 		stories.resolve(self, id, person)
 		record()
@@ -608,22 +668,37 @@ func act(id: String, person := -1) -> bool:
 			chores = false
 			money -= 10
 			message = "值日费已转账。阿姨在澳洲，消息还没读。" if away() else "阿姨  ·  收到十块。下回记得提前说哦。"
+		"miss_cover":
+			meter.misses += 1
+			used.erase("booked")
+			message = "室友  ·  她转回来了。想再试一次，得重新约我。"
 		"ac", "assist":
 			ac = true
+			if "tried" not in used:
+				used.append("tried")
 			if "ac" not in used:
 				used.append("ac")
 				if room != 4:
 					apply_delta(COOL)
-			if id == "assist":
+			if id == "assist" and guarding():
+				used.erase("booked")
+				message = "室友  ·  你按下去的瞬间她正忙着算电费。配合得不错！"
+			elif id == "assist":
 				favors -= 1
 				message = "室友  ·  我问了她三个垃圾分类的问题。开好了吧？"
 			else:
 				message = "咔哒。客厅降到了 74°F。"
 			respond(randf())
 		"caught":
+			if "spotted" not in used:
+				used.append("spotted")
+			if "tried" not in used:
+				used.append("tried")
 			caught += 1
 			change(0, -CAUGHT)
 			message = "阿姨  ·  你也在调时间呀？那个是空调哦。" if tension() < 0.5 else "阿姨  ·  @你  刚才站在那儿多久了？"
+			if guarding():
+				message = "阿姨  ·  @你  我就坐在你身后。还要我替你按吗？"
 		"perfect", "plunge":
 			chores = false
 			dirt = maxi(0, dirt - 8)
@@ -665,7 +740,7 @@ func act(id: String, person := -1) -> bool:
 
 
 func quiet_request_possible() -> bool:
-	if room != 4 or silenced:
+	if room != 4 or silenced or guarding():
 		return false
 	return "blower" in used if ac else minute < blower_time()
 
@@ -679,9 +754,11 @@ func tick(minutes: float):
 		return
 	var before := minute
 	minute = minf(MIDNIGHT, minute + minutes)
+	chat.check_in(self, before)
 	var check_time := blower_time()
 	if (
 		room == 4
+		and not guarding()
 		and before < check_time
 		and minute >= check_time
 		and not ac
@@ -693,6 +770,8 @@ func tick(minutes: float):
 		message = "楼上  ·  地毯还没干吧？我开冷气，你再忙一阵就能干。" if carpet == Carpet.DAMP else "楼上  ·  晒得像烤箱，空调我先开了哈。"
 		record()
 		before = check_time
+	if ac:
+		meter.minutes = minf(480.0, meter.minutes + minute - before)
 	if ac and carpet == Carpet.DAMP:
 		drying_minutes += minute - before
 		if drying_minutes >= DRY_MINUTES:
@@ -857,6 +936,7 @@ func choose(stay: bool) -> void:
 
 
 func next_day() -> void:
+	meter.rollover(self)
 	var tossed := stock and "safe" not in used and not away() and randf() < toss_percent() / 100.0
 	var breakfast := breakfast_gain()
 	day += 1
@@ -878,15 +958,16 @@ func next_day() -> void:
 	wash_due = day % 6 == 2
 	chores = (day - 1) % 3 == 0
 	parking = randf() < 0.48
-	aunt_home = not away() and randf() < 0.74
+	aunt_home = not away() and (randf() < 0.74 + meter.level * 0.04 or guarding())
 	heat = randi_range(83, 89)
 	message = {
+		"guard": Watch.GUARD_POST,
 		"yoga": "阿姨  ·  今天在家练瑜伽。请大家轻一点。",
 		"kitchen": "阿姨  ·  我切了点西瓜，记得给别人留两块。",
 		"sweep": "阿姨  ·  沙发底下这只袜子，有人认领吗？",
 		"out": "阿姨  ·  出门买菜。窗户开着就好。"
 	}[activity()]
-	if tension() > 0.5 and aunt_present():
+	if tension() > 0.5 and aunt_present() and not guarding():
 		message = "阿姨  ·  @你  昨晚听到的声音，是你吗？"
 	if away():
 		message = TRIP_MESSAGE % (away_start + 7 - day)
@@ -926,3 +1007,4 @@ func next_day() -> void:
 		message = FAN_NEWS
 		record()
 	stories.morning(self, joined)
+	meter.brief(self)

@@ -24,6 +24,9 @@ const WELCOME := [
 	["阿姨", "来，钥匙拿好。先去放行李吧，晚点儿咱们群里聊！"]
 ]
 const HOLD := 2.1
+const SIGNAL := 2.15
+const WINDOW := 5.0
+var announced := 0
 var state := Lease.new()
 var house := House.new()
 var hud := HUD.new()
@@ -129,7 +132,7 @@ func reset_position():
 	focus = ""
 	aim_at_art = false
 	glance = 0
-	glance_period = randf_range(7.1, 9.6) - state.tension() * 1.5
+	glance_period = randf_range(7.1, 9.6) - state.tension() * 1.5 - 0.36 * state.meter.level
 	watching = false
 	alert = false
 
@@ -213,6 +216,11 @@ func show_screen(name_: String):
 			camera.rotate_object_local(Vector3.UP, -0.50)
 	house.people.talking = speaker if chatting else -1
 	house.people.listener = camera.global_position
+	if name_ == "phone":
+		hud.phone.offset = 0
+		state.chat.unread = 0
+		announced = 0
+		save_game()
 	if name_ == "pause":
 		save_game()
 	screen = name_
@@ -232,7 +240,13 @@ func notify(s: String):
 
 
 func _notification(what):
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and screen in ["play", "ac", "plunge"] and not testing:
+	if what != NOTIFICATION_APPLICATION_FOCUS_OUT or testing:
+		return
+	if screen == "cover" and state.guarding():
+		# Leaving the application during the signal should never burn a favor.
+		restore_cover_view()
+		show_screen("pause")
+	elif screen in ["play", "ac", "plunge"]:
 		show_screen("pause")
 
 
@@ -243,11 +257,28 @@ func _input(event):
 
 
 func handle_input(event):
+	if screen == "phone" and hud.phone.scroll(event, state):
+		hud.queue_redraw()
+		return
 	if screen in ["story", "cover"]:
 		var pressed: bool = event is InputEventKey and event.pressed and not event.echo
 		if screen == "cover":
 			if pressed and event.keycode == KEY_ESCAPE:
-				finish_cover()
+				finish_cover(not state.guarding())
+			elif state.guarding():
+				if cover_time < SIGNAL:
+					if (
+						(pressed and event.keycode == KEY_E)
+						or (event is InputEventMouseButton and event.pressed)
+					):
+						notify(Lang.t("等提示亮起，松手再按。"))
+					return
+				if event is InputEventKey and event.keycode == KEY_E and not event.echo:
+					holding = event.pressed
+				elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+					holding = event.pressed
+				if not holding:
+					progress = 0.0
 		elif pressed and event.keycode == KEY_ESCAPE:
 			next_line(true)
 		elif (
@@ -324,6 +355,10 @@ func handle_input(event):
 					show_screen(room_return)
 				"settings":
 					show_screen(settings_return)
+				"coord":
+					show_screen("phone")
+				"report":
+					show_screen("pause" if state.ending.is_empty() else "ending")
 				"title", "choice", "ending":
 					pass
 				_:
@@ -339,10 +374,15 @@ func handle_input(event):
 				KEY_TAB, KEY_M:
 					show_screen("guide")
 		elif screen == "ac":
+			if k == KEY_P:
+				show_screen("phone")
+				return
 			if k == KEY_E:
 				reach(true)
 			if k == KEY_Q and state.aunt_present():
-				if not state.available("assist"):
+				if state.guarding() and "booked" not in state.used:
+					show_screen("coord")
+				elif not state.available("assist"):
 					notify(Lang.t("掩护需要 1 人情。帮忙挪车就能赚到。"))
 				elif not house.routine.route.is_empty():
 					notify(Lang.t("等她站定，室友才能过去搭话。"))
@@ -353,7 +393,7 @@ func handle_input(event):
 				hit()
 		elif k in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 			hud.choose(k - KEY_1 if k >= KEY_1 and k <= KEY_7 else 0)
-		elif screen == "phone" and k == KEY_P:
+		elif screen in ["coord", "phone"] and k == KEY_P:
 			show_screen("play")
 		elif screen == "guide" and k in [KEY_TAB, KEY_M]:
 			show_screen("play")
@@ -494,23 +534,45 @@ func start_cover():
 
 
 func animate_cover(dt: float):
+	var before := cover_time
 	cover_time += dt
 	var kitchen := state.activity() == "kitchen"
 	house.routine.attention = house.people.cover(state, cover_time, kitchen)
 	var eye := Vector3(-1.98, 1.61, 4.68) if kitchen else Vector3(-0.08, 1.66, 3.64)
 	var subject := house.aunt.position.lerp(house.routine.attention, 0.4) + Vector3.UP * 0.65
+	if state.guarding():
+		eye = Vector3(0.06, 1.53, 1.36)
+		subject = Vector3(0.35, 1.22, 3.46)
 	var shot := Transform3D(Basis.IDENTITY, eye).looking_at(subject)
-	camera.global_transform = shot.interpolate_with(return_view, smoothstep(1.9, 2.65, cover_time))
+	var guarding := state.guarding()
+	var end := SIGNAL if guarding else 2.65
+	camera.global_transform = shot.interpolate_with(return_view, smoothstep(end - 0.62, end, cover_time))
 	house.animate(time, false, false, state.tension(), dt)
-	if cover_time >= 2.65:
+	if not guarding:
+		if cover_time >= end:
+			finish_cover()
+		return
+	if before < SIGNAL and cover_time >= SIGNAL:
+		hint_time = 0
+		sound.play("signal")
+	if holding:
+		progress += maxf(0, minf(cover_time, SIGNAL + WINDOW) - maxf(before, SIGNAL))
+	if progress >= HOLD:
 		finish_cover()
+	elif cover_time >= SIGNAL + WINDOW:
+		finish_cover(false)
 
 
-func finish_cover():
+func restore_cover_view():
 	camera.global_transform = return_view
 	house.routine.attention = Vector3.ZERO
 	house.people.visitor = -1
-	execute("assist")
+	house.people.arrange(state, time)
+
+
+func finish_cover(success := true):
+	restore_cover_view()
+	execute("assist" if success else "miss_cover")
 
 
 func reset_glance():
@@ -556,6 +618,9 @@ func _process(dt):
 	sound.listen(
 		dt, house.aunt, "walk" if not routine.route.is_empty() else routine.activity, alert, watching, live
 	)
+	if state.chat.unread > announced and screen == "play":
+		sound.play("notify")
+		announced = state.chat.unread
 	if live or house.people.answering >= 0 or screen == "cover" or screen in CHAT:
 		house.people.tick_doors(dt, player.position, state)
 		if house.people.answering >= 0 or screen in CHAT:
@@ -608,12 +673,16 @@ func _process(dt):
 
 
 func advance_glance(dt: float):
+	if state.guarding():
+		watching = true
+		alert = false
+		return
 	if not state.aunt_present() or not house.routine.route.is_empty():
 		return
 	glance += dt
 	if glance > glance_period + 1.8:
 		glance = 0
-		glance_period = randf_range(6.3, 9.2) - state.tension() * 1.5
+		glance_period = randf_range(6.3, 9.2) - state.tension() * 1.5 - 0.36 * state.meter.level
 		alert = false
 		watching = false
 	if not watching and glance >= glance_period:
@@ -621,6 +690,8 @@ func advance_glance(dt: float):
 		alert = false
 	elif not watching and not alert and glance >= glance_period - state.warning():
 		alert = true
+		if state.has_lookout() and screen == "ac":
+			sound.play("signal")
 
 
 func interact():
@@ -685,7 +756,7 @@ func interact():
 		"ac":
 			if state.ac:
 				show_screen("cooling")
-			elif not state.available("ac"):
+			elif not state.can_touch_switch():
 				if state.discovered:
 					notify(Lang.t("B01 刚关了空调。按 P 跟他商量换个地方睡。"))
 				else:
@@ -723,9 +794,13 @@ func reach(pressed: bool):
 		if holding:
 			return
 		holding = true
-		if watching:
+		if watching or state.guarding():
 			execute("caught")
-		elif state.aunt_present() and not alert and randf() < 0.22 + 0.3 * state.tension():
+		elif (
+			state.aunt_present()
+			and not alert
+			and randf() < 0.22 + 0.3 * state.tension() + 0.055 * state.meter.level
+		):
 			# A click may interrupt a stretch, but always leave a warning window.
 			glance_period = minf(glance_period, glance + state.warning() + 0.19)
 	elif holding:
@@ -791,6 +866,10 @@ func change_language(english: bool):
 
 func select(id: String):
 	match id:
+		"copy_report":
+			if not testing:
+				DisplayServer.clipboard_set("\n".join(hud.report_lines()))
+			notify(Lang.t("试玩记录已复制。可以粘贴给朋友。"))
 		"settings":
 			settings_return = screen
 			show_screen("settings")
@@ -832,6 +911,9 @@ func select(id: String):
 			show_screen("guide")
 		"answer_a", "answer_b":
 			execute(id, "reply")
+		"lookout", "book_cover", "cover_shift":
+			execute(id, "phone")
+			sound.play("notify")
 		"give_back", "steal", "order", "join_event":
 			execute(id)
 		"portrait":
@@ -887,6 +969,8 @@ func local_temp() -> int:
 
 
 func focus_label() -> String:
+	if focus == "ac" and state.guarding() and not state.ac:
+		return Lang.t("掩护已就位") if "booked" in state.used else Lang.t("温控器  ·  阿姨正盯着")
 	if focus in Lease.Stories.ITEMS:
 		return Lang.t(Lease.Stories.TITLES[focus])
 	if focus == "portrait":

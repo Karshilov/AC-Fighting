@@ -24,6 +24,7 @@ func _initialize():
 	test_consistency()
 	test_stories()
 	test_invitations()
+	test_power_watch()
 	var a := Lease.new()
 	var early := a.warning()
 	var tolerance := a.tolerance()
@@ -70,7 +71,13 @@ func _initialize():
 		if a.away():
 			absent += 1
 			check(not a.aunt_home, "yoga during trip")
-		check(a.act("ac"), "cool down")
+		if a.guarding():
+			if not a.favors and a.parking:
+				a.act("move")
+			if a.act("book_cover") or a.act("cover_shift"):
+				check(a.act("assist"), "cool down with a lookout")
+		else:
+			check(a.act("ac"), "cool down")
 		if a.chores:
 			check(a.act("perfect"), "toilet")
 		if a.dirt >= 30:
@@ -105,6 +112,22 @@ func test_clock_and_visits():
 	check(not s.act("plunge") and s.minute == 1395.5, "reject overruns")
 	s.tick(999)
 	check(s.minute == Lease.MIDNIGHT and not s.act("pay"), "clock stops at midnight")
+	var cut := Lease.new()
+	cut.ac = true
+	cut.reaction = 2
+	cut.elapsed = 3.0
+	cut.meter.minutes = 113
+	cut.minute += 113
+	cut.skip_minutes(30)
+	check(
+		(
+			cut.meter.minutes == 120
+			and cut.meter.forecast(cut) == 2
+			and cut.minute == Lease.START + 143
+			and not cut.ac
+		),
+		"meter runs until the actual cutoff during a chore"
+	)
 	var interrupted := Lease.new()
 	interrupted.ac = true
 	interrupted.respond(0.0)
@@ -715,3 +738,102 @@ func test_invitations():
 				4:
 					check(resumed.dirt == control.dirt - 15, "clean kitchen")
 		check(seen.size() == 6, "six different invitations")
+
+
+func test_power_watch():
+	var s := Lease.new()
+	s.move_in(0)
+	var warning := s.warning()
+	check(s.act("lookout") and s.warning() > warning and not s.act("lookout"), "one live lookout")
+	s.agreed = true
+	check(s.act("ac") and not s.has_lookout() and s.meter.forecast(s) == 2, "overnight projection")
+	s.tick(59.75)
+	s.act("off")
+	s.tick(30)
+	check(s.meter.forecast(s) == 1, "short use only one mark")
+	s.act("ac")
+	s.skip_minutes(60.25)
+	s.act("off")
+	check(s.meter.minutes == 120 and s.meter.forecast(s) == 2, "cumulative AC across chore and off time")
+	s.act("caught")
+	s.act("caught")
+	check(s.meter.forecast(s) == 3, "one extra mark at most for being caught")
+	s.next_day()
+	check(s.meter.level == 3 and s.meter.minutes == 0 and s.meter.forecast(s) == 2, "cooldown")
+	s.agreed = true
+	s.act("ac")
+	s.next_day()
+	check(s.guarding() and s.aunt_home and s.meter.forecast(s) == 0, "threshold starts full watch")
+	for hour in range(16, 24):
+		s.minute = float(hour * 60)
+		check(
+			s.aunt_present() and s.activity() == "guard" and not s.act("ac") and not s.act("assist"),
+			"no walk or free assist at hour %d" % hour
+		)
+	s.minute = 1425
+	check(not s.act("book_cover") and not s.act("cover_shift"), "no useless midnight booking")
+	s.minute = 1424
+	check(s.act("book_cover") and s.minute == 1439 and not s.act("cover_shift"), "no double payment")
+	var copy := Lease.new()
+	check(copy.restore(s.snapshot()) and copy.snapshot() == s.snapshot(), "phone and meter round trip")
+	check(s.act("assist") and s.favors == 0 and "booked" not in s.used, "single use")
+	s.act("off")
+	check(not s.act("ac") and not s.act("assist"), "watch continues after first start")
+	s.next_day()
+	check(not s.guarding() and s.meter.level == 0 and s.available("ac"), "chair put away")
+	var old := s.snapshot()
+	old.erase("chat")
+	old.erase("meter")
+	check(
+		copy.restore(old) and copy.meter.level == 0 and not copy.chat.posts.is_empty(), "old diary migration"
+	)
+	var broken := s.snapshot()
+	broken.meter.minutes = NAN
+	check(not copy.restore(broken), "invalid meter")
+	broken = s.snapshot()
+	broken.chat.posts.append([1])
+	check(not copy.restore(broken), "invalid message")
+	s = Lease.new()
+	s.away_start = 9
+	s.day = 8
+	s.meter.level = 4
+	s.agreed = true
+	s.act("ac")
+	s.next_day()
+	for i in 7:
+		check(
+			not s.guarding() and s.away() and s.activity() == "out" and s.available("ac"), "defer during trip"
+		)
+		s.next_day()
+	check(s.guarding() and s.aunt_present(), "deferred inspection on return")
+	s.room = 4
+	s.carpet = Lease.Carpet.DAMP
+	s.tick(135)
+	check(
+		not s.ac and not s.quiet_request_possible() and s.carpet == Lease.Carpet.DAMP,
+		"no upstairs auto-start through guard"
+	)
+	s.favors = 0
+	check(not s.act("book_cover") and s.act("cover_shift") and s.debt and s.act("assist"), "trade a shift")
+	s.tick(45)
+	check(s.carpet == Lease.Carpet.DRY, "coordinated drying under guard")
+	s.act("off")
+	check(not s.act("cover_shift"), "cannot promise the same shift twice")
+	s.next_day()
+	check(s.minute == 1080 and not s.debt, "debt honored")
+	s.day = 40
+	s.meter.level = Lease.Watch.LIMIT
+	check(not s.act("cover_shift"), "no future debt past lease")
+	s = Lease.new()
+	s.move_in(2)
+	var initial := s.chat.posts.size()
+	s.act("rest")
+	check(s.chat.posts.size() == initial, "keep solo diary out of chat")
+	s.tick(180)
+	check(s.chat.posts.size() == initial + 1, "evening check-in crosses a time skip")
+	for i in 100:
+		s.chat.send(1, 1200 + i, "Roommate  ·  %d" % i)
+	check(
+		s.chat.posts.size() == Lease.Chat.LIMIT and s.chat.unread == Lease.Chat.LIMIT,
+		"bounded message history"
+	)

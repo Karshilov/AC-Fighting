@@ -16,7 +16,19 @@ Auntie greets you with keys and iced watermelon. The first evening ends facing y
 
 You get home at 16:00 or 18:00 after covering a shift. Each real second advances one game minute. Walking, waiting, reaching for the thermostat and aiming the plunger use real time. Maps, chat, menus, the fridge puzzle and story scenes pause the clock. Long chores skip the minutes shown. Sleep early for relief or settle automatically at midnight. Move out on night 30 or risk ten more nights for a separate ending.
 
-A living room sunburst clock, a longcase clock upstairs and a basement digital clock all read lease time. At home, Auntie changes activities on the hour between cooking, sweeping and yoga. She may go out all evening or run a one-hour errand at 18:00 or 20:00. Listen for her footsteps, spoon, broom or clothing in space. A clink or sudden pause can precede a glance. The score moves to a darker variation as tension rises. Press Q for a roommate to walk over and ask about recycling while you start the AC.
+A living room sunburst clock, a longcase clock upstairs and a basement digital clock all read lease time. On ordinary evenings at home, Auntie changes activities on the hour between cooking, sweeping and yoga. She may go out all evening or run a one-hour errand at 18:00 or 20:00. Listen for her footsteps, spoon, broom or clothing in space. A clink or sudden pause can precede a glance. The score moves to a darker variation as tension rises. Press Q for a roommate to walk over and ask about recycling while you start the AC.
+
+## The electric bill
+
+Press P for the meter and a projection if you sleep now. Any AC use in the house adds one mark. Reaching two cumulative hours or leaving it on overnight adds one more, even if both apply. Getting caught adds one mark per evening. Further catches still cost mood. An evening without AC or a catch removes one mark. Switching off keeps the accumulated minutes.
+
+On ordinary days, each mark increases the chance Auntie starts at home by four percentage points. She can still run an errand. Each mark shortens the interval between glances by 0.36 seconds and adds 5.5 percentage points to the chance of drawing her attention when reaching. At three marks or higher she posts a warning if home. At five, she takes a chair opposite the thermostat the next evening. A full meter during the Australia trip defers the watch until her return. The meter resets after a guard night.
+
+- **Ordinary evenings.** Ask in roommate chat for a lookout to gain 0.65 seconds of advance warning until a successful start or a catch. Q at the thermostat still buys an assisted start for one favor.
+- **Guard duty.** Auntie stays put, upstairs never starts the AC automatically and reaching alone always gets you caught. Arranging help takes 15 game minutes. Spend a favor or promise to cover tomorrow's shift. Flood cleanup and cover share one shift. There is no shift to promise on day 40.
+- **The signal.** Press E at the thermostat, then Q. A roommate gets her talking about the bill. After the signal you have five seconds to hold left click or E continuously for 2.1 seconds. Releasing resets progress. Canceling or timing out consumes the booking. Another start requires another booking. B01 can still intervene and the carpet still needs drying.
+
+The phone keeps the last 60 messages. Timestamps, unread state and bookings survive reload. Auntie cannot see roommate plans. Evening messages respond to parking, interviews, rain and power use. Reading pauses the clock. Booking still costs 15 minutes.
 
 ## Three floors, five starting rooms
 
@@ -32,7 +44,7 @@ Press E to slide your door or knock at a neighbor’s. On days 3–6, an above-g
 
 Upstairs runs 6°F above the main floor on sunny days and 3°F above it at night or in the rain. The table shows starting temperatures before clipping curtains or opening windows.
 
-In B01, you hear the central blower firsthand. Upstairs tries to turn on the AC at 17:00 on day one, with a 64% chance one hour after you get home on later days. Go turn it off, buy earplugs or spend a favor to arrange quiet in advance. Leaving it on overnight costs 3 health and 9 mood from cold and noise alone. Earplugs cut the mood cost to 3.
+In B01, you hear the central blower firsthand. Upstairs tries to turn on the AC at 17:00 on day one, with a 64% chance one hour after you get home on later days unless Auntie is guarding the switch. Go turn it off, buy earplugs or spend a favor to arrange quiet in advance. Leaving it on overnight costs 3 health and 9 mood from cold and noise alone. Earplugs cut the mood cost to 3.
 
 If you live above ground, B01 may complain anonymously or come upstairs to shut off the AC. With a dry carpet and no agreement, the chance of a shutoff is 37%, rising to 54% from 22:00 onward. There's a separate 21% chance of a complaint. Talk to him on the stairs, witness the shutoff or investigate downstairs. You can restart the AC after switching it off yourself. If B01 cut the power, negotiate first. Watch for Auntie on either restart. If you try to sleep while a reaction is pending, a noise interrupts you and you can reconsider.
 

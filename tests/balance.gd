@@ -5,8 +5,8 @@ extends SceneTree
 const Lease = preload("res://scripts/lease.gd")
 const MAIN := ["sleep", "routine", "rush", "stall", "fan", "casual", "social", "regular", "planner"]
 const VARIANTS := ["no_fan", "no_robot", "no_cooling", "no_help", "pay", "simple", "expert"]
-const PROBES := ["early", "tagged", "unmarked", "share", "curtains", "quiet"]
-const HEADER := "profile,room,n,d30_pct,d40_pct,mean40_all,p10_finish,p50_finish,p90_finish,mean_day,hp_out,calm_out,avg_caught,avg_cutoffs,avg_ac_nights,avg_wet_nights,avg_dirty_nights,avg_critical_nights,avg_pay,avg_fan_day,avg_robot_day,avg_money,avg_favors,mean30_all,full_nights_pct"
+const PROBES := ["early", "tagged", "unmarked", "share", "curtains", "quiet", "no_chat", "team"]
+const HEADER := "profile,room,n,d30_pct,d40_pct,mean40_all,p10_finish,p50_finish,p90_finish,mean_day,hp_out,calm_out,avg_caught,avg_cutoffs,avg_ac_nights,avg_wet_nights,avg_dirty_nights,avg_critical_nights,avg_pay,avg_fan_day,avg_robot_day,avg_money,avg_favors,mean30_all,full_nights_pct,avg_guard_nights,avg_guard_starts"
 var runs := 128
 var first := 0
 var rooms := [0, 2, 4]
@@ -14,6 +14,8 @@ var profiles := MAIN.duplicate()
 var skill := RandomNumberGenerator.new()
 var profile: String
 var s
+var guards := 0
+var guarded_starts := 0
 var ac_nights := 0
 var wet := 0
 var dirty := 0
@@ -79,6 +81,8 @@ func _initialize():
 
 
 func batch(room: int) -> Array:
+	guards = 0
+	guarded_starts = 0
 	ac_nights = 0
 	wet = 0
 	dirty = 0
@@ -162,6 +166,8 @@ func batch(room: int) -> Array:
 	]:
 		row.append(avg(value))
 	row.append("%.1f" % (100.0 * full / maxi(1, nights)))
+	row.append(avg(guards))
+	row.append(avg(guarded_starts))
 	return row
 
 
@@ -171,6 +177,9 @@ func avg(n: int) -> String:
 
 func record_night():
 	nights += 1
+	if s.guarding():
+		guards += 1
+		guarded_starts += int("ac" in s.used)
 	ac_nights += int(s.ac)
 	wet += int(s.carpet == Lease.Carpet.FLOODED or (s.carpet == Lease.Carpet.DAMP and not s.ac))
 	dirty += int(s.dirt >= 45)
@@ -191,7 +200,11 @@ func play_day():
 		return
 	# Include searching, walking between floors and waiting out a glance.
 	# These are assumptions about play pace, separate from chore costs.
-	var seconds := 90 if profile in ["casual", "curtains", "social"] else 55 if profile == "regular" else 38
+	var seconds := (
+		90
+		if profile in ["casual", "curtains", "social", "team"]
+		else 55 if profile in ["regular", "no_chat"] else 38
+	)
 	s.tick(seconds * Lease.CLOCK_RATE)
 	if profile in ["routine", "rush", "stall"]:
 		if profile == "stall":
@@ -205,9 +218,13 @@ func play_day():
 			if s.room == 4:
 				s.act("off")
 		return
-	var casual := profile in ["casual", "curtains", "social"]
+	var casual := profile in ["casual", "curtains", "social", "team"]
 	var fan_only := profile == "fan"
-	var skilled := not casual and (profile == "planner" or profile in VARIANTS or profile in PROBES)
+	var skilled := (
+		not casual
+		and profile != "no_chat"
+		and (profile == "planner" or profile in VARIANTS or profile in PROBES)
+	)
 	var basement: bool = s.room == 4
 	# Draw all skill samples even if an action is skipped.
 	var timing := skill.randfn(0, 0.044 if skilled else 0.092 if casual else 0.068)
@@ -276,7 +293,13 @@ func play_day():
 		s.act("packed" if safe and profile != "simple" else "meal")
 	var dry: bool = basement and s.carpet == Lease.Carpet.DAMP
 	var wants: bool = dry if basement else s.bedroom_temp() >= (84 if s.fan else 82)
-	if wants and not fan_only and profile != "no_cooling" and s.available("ac"):
+	if wants and not fan_only and profile != "no_cooling" and s.guarding():
+		# No-chat mirrors regular play but skips arranging a distraction.
+		if profile not in ["casual", "curtains", "no_chat"] and (s.act("book_cover") or s.act("cover_shift")):
+			var missed: bool = risk < (0.04 if skilled else 0.15)
+			s.act("miss_cover" if missed else "assist")
+			settle()
+	elif wants and not fan_only and profile != "no_cooling" and s.available("ac"):
 		var miss: float = 0.0 if profile == "expert" else (0.035 if skilled else 0.20 if casual else 0.10)
 		if not casual and s.available("assist") and (not skilled or s.favors > 1 or basement):
 			s.act("assist")

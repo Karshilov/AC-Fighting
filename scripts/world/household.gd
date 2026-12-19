@@ -170,14 +170,15 @@ func common_tenant(state) -> int:
 
 
 func cover(state, t: float, kitchen: bool) -> Vector3:
-	visitor = (state.room + 1) % 4
-	while visitor in [state.room, helper_id, common_tenant(state)]:
-		visitor = (visitor + 1) % 4
+	visitor = state.cover_person()
 	var person = residents[visitor]
 	person.visible = true
 	var end := Vector3(-1.53, 0, 1.95) if kitchen else Vector3(0.33, 0, 0.97)
+	if state.guarding():
+		end = Vector3(1.13, 0.0, 2.93)
 	var p := smoothstep(0.0, 1.36, t)
-	person.position = Vector3(0.93, 0, 3.0).lerp(end, p)
-	person.rotation.y = lerp_angle(PI, -1.55 if kitchen else 2.26, p)
+	var start := Vector3(1.03, 0, 5.12) if state.guarding() else Vector3(0.93, 0, 3.0)
+	person.position = start.lerp(end, p)
+	person.rotation.y = lerp_angle(PI, -1.55 if kitchen or state.guarding() else 2.26, p)
 	person.pose(t, sin(t * 11) * (1.0 - p), smoothstep(0.43, 1.22, t))
 	return person.position + Vector3.UP * 1.36

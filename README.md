@@ -17,7 +17,7 @@
 ```sh
 ./macos.sh editor   # 在 Godot 中打开项目，按 F5 运行
 ./macos.sh test     # 验证规则、存档、场景交互和地图
-./macos.sh build    # 先测试，再生成 build/AC-Fighting.app 和 NOTICE.txt
+./macos.sh build    # 先测试，再生成 build/AC-Fighting.app、NOTICE.txt 和 PLAYTEST.txt
 open build/AC-Fighting.app
 ```
 
@@ -40,7 +40,7 @@ Windows x64 双击 `windows.cmd` 直接运行，或在 PowerShell 中选择命�
 .\windows.cmd build
 ```
 
-Windows 打包生成 `build/AC-Fighting.exe` 和带声明的 `build/AC-Fighting-Windows.zip`，未签名。
+Windows 打包生成 `build/AC-Fighting.exe` 和带声明和双语试玩说明的 `build/AC-Fighting-Windows.zip`，未签名。
 
 两个平台都只在 `build` 且缺少发布模板时下载约 1.26 GB 的官方模板包，校验后只解出当前平台所需文件。Mac 的模板保存到 `~/Library/Application Support/Godot/export_templates/4.6.3.stable/`。下载地址使用 Godot 官方 GitHub Releases，版本和 SHA-512 见 [tools/godot.cfg](tools/godot.cfg)。正常试玩不需要模板或 Lean。
 
@@ -58,7 +58,7 @@ Windows 打包生成 `build/AC-Fighting.exe` 和带声明的 `build/AC-Fighting-
 | WASD、鼠标 | 移动、转头 |
 | E 或左键 | 互动、开关自己的门、敲室友的门、继续对话。Esc 跳过剧情 |
 | 温控器前按住左键 | 保持 2.1 秒开机。发现阿姨要转头，提前松手装作看画 |
-| 温控器前按 Q | 消耗一次人情，让室友掩护开机 |
+| 温控器前按 Q | 平时花 1 人情请室友掩护。阿姨守开关时，先到小群约人，听到信号后自己操作 |
 | 空格或左键 | 马桶塞指针进绿区时按下 |
 | Tab 或 M | 打开、收起合租地图 |
 | 地图内 Q / E、左右键、滚轮 | 预览其他楼层，也能用鼠标点楼层标签 |
@@ -72,6 +72,12 @@ Windows 打包生成 `build/AC-Fighting.exe` 和带声明的 `build/AC-Fighting-
 第一晚去客厅跟室友说说话，问问最近家里有什么新鲜事。第二天，同一个人可能在自己房间。对准房门按 E 敲门，能接着聊上次的事。可以随时打招呼，深聊每晚一次，选好回答才用掉 30 分钟。
 
 厨房水果碗旁有张小票。对准闪光的小物件按 E，按 P 翻看合租手记。记下面馆的电话以后，晚上来不及做饭也能花 $12 点一碗牛肉面。留意群里当晚的邀约，参加了记得第二天看回复。
+
+## 电表和室友小群
+
+按 **P** 打开手机，左边是群消息，右边是电表和今晚能做的事。紫色气泡来自室友小群。用滚轮或上下键翻看记录。平时可以免费请室友望风，第一次碰开关时能更早收到预警。
+
+如果你看到阿姨搬着椅子坐在温控器对面，当晚她不会走开。在小群花 1 人情或答应明早替班，约好一次掩护。准备需要 15 分钟。走到温控器前按 **E → Q**，听到信号、看到倒计时再按住左键或 E。5 秒内要连续按满 2.1 秒。按 Esc 取消或超时都会用掉这次机会。
 
 ## 合租生活
 
@@ -107,6 +113,10 @@ Windows 打包生成 `build/AC-Fighting.exe` 和带声明的 `build/AC-Fighting-
 
 先去客厅找太阳挂钟。听听瑜伽垫、碗勺、扫帚和脚步声，声音突然停下时注意阿姨的视线。二楼走廊有木座钟，地下室洗衣机上方有电子钟。挪车能赚 $5，刚好凑够买风扇的钱。自己关掉空调后可以重新开机，但每晚只有第一次开机有即时恢复。记得给厕所值日留 45 分钟，或交 $10。
 
+## 试玩反馈
+
+分享版本时，可以附上[双语试玩说明](docs/PLAYTEST.txt)。在暂停或结局界面打开 **试玩记录**。可以复制一段带版本、房间、天数和守开关结果的文字，补上自己印象最深或没看懂的一刻，再发给邀请你试玩的人。游戏不会上传记录。旧存档可继续玩，守开关和窗帘统计从升级后算起。
+
 ## 项目结构
 
 游戏用 Compatibility 渲染器。主场景 [main.tscn](main.tscn) 在运行时搭起整栋房子，编辑器里按 F5 查看完整场景。
@@ -115,6 +125,7 @@ Windows 打包生成 `build/AC-Fighting.exe` 和带声明的 `build/AC-Fighting-
 | --- | --- |
 | [scripts/main.gd](scripts/main.gd) | 移动、视线、预警、交互、界面切换和存盘 |
 | [scripts/lease.gd](scripts/lease.gd) | 每日事件、行动条件、结算和存档字段 |
+| [scripts/power_watch.gd](scripts/power_watch.gd) 和 [house_chat.gd](scripts/house_chat.gd) | 电表、守开关、掩护约定和聊天记录 |
 | [scripts/house_stories.gd](scripts/house_stories.gd) 和 [conversations.gd](scripts/conversations.gd) | 室友记忆、分支对话、限时邀约和收集进度 |
 | [scripts/world/](scripts/world/) | 房屋和家具、三款钟、阿姨的日程、室友模型和门禁 |
 | [scripts/map/](scripts/map/) | `floor_plan.gd` 依照场景坐标缓存底图，`furniture.gd` 绘制家具，`map_view.gd` 叠加动态状态 |

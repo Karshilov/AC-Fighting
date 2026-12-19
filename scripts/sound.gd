@@ -117,6 +117,9 @@ func _ready():
 	sounds.walk = texture_sound(0.145, 118, 47, 0.49)
 	sounds.glance = texture_sound(0.33, 449, 711, 0.23)
 	sounds.keyring = tone([1174, 1760, 1568, 2093], 0.076, 0.102)
+	sounds.notify = tone([784, 1046], 0.085, 0.094)
+	sounds.signal = tone([523, 784, 1046], 0.077, 0.16)
+	sounds.guard = tone([324, 0, 310, 314], 0.092, 0.14, 0.28)
 	sounds.switch = tone([285, 118], 0.043, 0.2, 0.9)
 	sounds.cloth = texture_sound(0.37, 137, 215, 0.92)
 	sounds.spoon = tone([1602, 1420], 0.137, 0.159, 0.14)
@@ -193,7 +196,11 @@ func listen(dt: float, actor: Node3D, activity: String, alert: bool, watch: bool
 		return
 	until_foley -= dt
 	var cue := ""
-	if watch and not last_watch:
+	if activity == "guard":
+		if last_action != activity or until_foley <= 0:
+			cue = "guard"
+			until_foley = 3.8
+	elif watch and not last_watch:
 		cue = "glance"
 	elif alert and not last_alert:
 		cue = {"kitchen": "spoon", "sweep": "stop"}.get(activity, "cloth")

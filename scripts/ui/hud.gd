@@ -17,6 +17,8 @@ const OUTLINE := Color("112d38")
 const WARM := Color("ffae66")
 const WEATHER_ICONS := ["wind", "sun", "music", "rain", "storm"]
 const MENU_ICONS := {
+	"report": "list",
+	"coord": "chat",
 	"invite": "chat",
 	"deep": "chat",
 	"neighbor": "chat",
@@ -53,6 +55,12 @@ const MENU_ICONS := {
 	"ending": "day"
 }
 const BUTTON_ICONS := {
+	"report": "list",
+	"copy_report": "chat",
+	"coord": "alert",
+	"book_cover": "favor",
+	"cover_shift": "time",
+	"lookout": "chat",
 	"invite": "chat",
 	"join_event": "favor",
 	"read_tape": "music",
@@ -117,6 +125,7 @@ var previous := {}
 var last_lease
 var changes := {}
 var effect_start := 0
+var phone := preload("res://scripts/ui/phone.gd").new()
 var game
 var font: SystemFont
 var buttons := []
@@ -310,9 +319,13 @@ func choose(i: int):
 	var s = game.state
 	var id: String = buttons[i][1]
 	var cost := option_duration(id)
-	if cost > 0 and s.minute + cost > s.MIDNIGHT:
+	if id in s.Watch.BOOKING and s.minute + cost >= s.MIDNIGHT:
+		game.notify(Lang.t("要留 15 分钟约人，还得来得及走到开关前。"))
+	elif id == "cover_shift":
+		game.notify(Lang.t("明早已经答应替班了。"))
+	elif cost > 0 and s.minute + cost > s.MIDNIGHT:
 		game.notify(Lang.t("这件事要 %d 分钟，今晚来不及了。") % cost)
-	elif id in ["visit_one", "visit_two", "agree", "quiet", "call", "borrow"]:
+	elif id in ["book_cover", "visit_one", "visit_two", "agree", "quiet", "call", "borrow"]:
 		game.notify(Lang.t("这得花 %d 人情。你现在有 %d。") % [2 if id == "visit_two" else 1, s.favors])
 	elif id == "portrait":
 		game.notify(Lang.t("再认识一位室友吧。得和两位不同的人深聊过。"))
@@ -414,6 +427,25 @@ func append_wrapped(line: String):
 		continuation = "        "
 
 
+func report_lines() -> Array:
+	var s = game.state
+	var meter = s.meter
+	var count: int = meter.watches + int(s.guarding())
+	var wins: int = meter.wins + int(s.guarding() and "ac" in s.used)
+	var shaded: int = meter.shaded + int(s.blind)
+	var version := str(ProjectSettings.get_setting("application/config/version"))
+	var outcome := Lang.t(s.ending) if not s.ending.is_empty() else Lang.t("租约进行中")
+	return [
+		Lang.t("北郊 86°F") + "   v" + version + "    /    " + Lang.t(s.ROOMS[s.room]),
+		Lang.t("第 %d 天") % s.day + "   " + s.clock_text() + "    /    " + outcome,
+		Lang.t("健康 %d    心态 %d    被抓 %d 次") % [s.hp, s.calm, s.caught],
+		Lang.t("从第 %d 天起，含今天，拉窗帘 %d 天。") % [meter.since, shaded],
+		Lang.t("守开关 %d 天，成功掩护开机 %d 天，错过掩护 %d 次。") % [count, wins, meter.misses],
+		Lang.t("最有意思的一刻是什么？"),
+		Lang.t("哪一步没看懂，或觉得不公平？当时你想怎么做？")
+	]
+
+
 func refresh():
 	track_stats()
 	buttons.clear()
@@ -487,6 +519,23 @@ func refresh():
 				lines = [Lang.t(s.stories.greeting(s, i))]
 			StoryPanel.talk_option(self, s)
 			options.append([Lang.t("晚点再聊"), "play"])
+		"coord":
+			var ally := Lang.t(s.NEIGHBORS[s.cover_person()])
+			heading = Lang.t("室友小群") + "    /    " + ally
+			lines = [
+				Lang.t("我拿电费单去找她。你在温控器前按 Q，听到信号再动手。"),
+				Lang.t("她只会转开 5 秒。连续按住左键或 E 满 2.1 秒。"),
+				Lang.t("只掩护一次，取消或超时都要重新约。")
+			]
+			if "booked" in s.used:
+				options = [[Lang.t("去找温控器"), "play"]]
+			else:
+				options = [[Lang.t("请室友帮忙    ·    1 人情"), "book_cover", s.available("book_cover")]]
+				if s.day < 40:
+					options.append(
+						[Lang.t("明早替班    ·    明天 18:00 回家"), "cover_shift", s.available("cover_shift")]
+					)
+			options.append([Lang.t("返回群聊"), "phone"])
 		"phone":
 			heading = Lang.t("北郊温馨大家庭   /   群聊")
 			lines = [
@@ -500,8 +549,10 @@ func refresh():
 				lines.append(Lang.t("借宿  ·  去 %s 敲门，问问能不能一起吹风扇。") % Lang.t(s.ROOMS[s.fan_host()]))
 			elif s.guest_nights:
 				lines.append(Lang.t("借宿  ·  %s，还能住 %d 晚。") % [Lang.t(s.ROOMS[s.fan_host()]), s.guest_nights])
-			for entry in s.history.slice(maxi(0, s.history.size() - 3)):
-				lines.append(Lang.history(entry))
+			if s.guarding() and s.can_touch_switch():
+				options.append(
+					[Lang.t("查看掩护约定") if "booked" in s.used else Lang.t("室友小群    ·    约人打掩护"), "coord"]
+				)
 			if s.carpet != s.Carpet.DRY:
 				options.append(
 					[
@@ -522,6 +573,8 @@ func refresh():
 				)
 			elif s.room != 4 and s.discovered and not s.agreed:
 				options.append([Lang.t("跟 B01 商量今晚的空调    ·    1 人情"), "agree", s.available("agree")])
+			if s.available("lookout"):
+				options.append([Lang.t("室友小群    ·    请人望风"), "lookout"])
 			var invite: Dictionary = s.stories.invitation(s)
 			if not invite.is_empty():
 				options.append([Lang.t("今晚限定    ") + Lang.t(invite.title), "invite"])
@@ -615,6 +668,14 @@ func refresh():
 			heading = Lang.t("设置") + "   /   " + Lang.t("语言")
 			lines = [Lang.t("切换后立即生效，自动记住你的选择。")]
 			options = [["简体中文", "zh"], ["English", "en"], [Lang.t("返回"), game.settings_return]]
+		"report":
+			heading = Lang.t("试玩记录")
+			lines = report_lines()
+			lines.append(Lang.t("只复制上面的文字，不含群聊内容。游戏不会自动发送。"))
+			options = [
+				[Lang.t("复制试玩记录"), "copy_report"],
+				[Lang.t("返回"), "pause" if s.ending.is_empty() else "ending"]
+			]
 		"pause":
 			heading = Lang.t("休息一下")
 			lines = [
@@ -623,6 +684,7 @@ func refresh():
 			options = [
 				[Lang.t("继续游戏"), "play"],
 				[Lang.t("设置  /  Settings"), "settings"],
+				[Lang.t("试玩记录"), "report"],
 				[Lang.t("重新入住"), "playagain"],
 				[Lang.t("保存并退出"), "quit"]
 			]
@@ -639,6 +701,7 @@ func refresh():
 				Lang.t("16:00 回家。现实 1 秒过 1 分钟，地图和菜单暂停。"),
 				Lang.t("亮闪闪的小物件可以拾取。按 P 翻手记、查线索。"),
 				Lang.t("和室友深聊有机会获得人情，每晚一次。"),
+				Lang.t("按 P 看电表。疑点满格后，先在小群约人，再去开关前按 Q。"),
 				Lang.t("健康影响脚步和预警，心态决定疏通绿区。"),
 				Lang.t("任一项归零就得提前退房。"),
 				Lang.t("午夜自动入睡。早睡能抵疲劳，床边按 E 可预览。"),
@@ -800,7 +863,7 @@ func refresh():
 					var note: String = s.stories.farewell(i)
 					if note != "":
 						lines.append(Lang.t(s.NEIGHBORS[i]) + "  ·  " + Lang.t(note))
-			options = [[Lang.t("重新入住"), "new"], [Lang.t("退出游戏"), "quit"]]
+			options = [[Lang.t("重新入住"), "new"], [Lang.t("试玩记录"), "report"], [Lang.t("退出游戏"), "quit"]]
 	var raw_lines := lines
 	lines = []
 	for line in raw_lines:
@@ -881,6 +944,7 @@ func modal():
 	var timed: bool = (
 		game.screen
 		in [
+			"coord",
 			"invite",
 			"deep",
 			"journal",
@@ -1107,6 +1171,10 @@ func play():
 		cap(x, y, item[0], item[2])
 		x += item[2] + 8
 		txt(x, y + 6, item[1], 17, MILK, false, false, 51)
+		if item[0] == "P" and s.chat.unread > 0:
+			var pill := Vector2(x + 14, y - 23)
+			block(Rect2(pill - Vector2(16, 11), Vector2(32, 22)), Color("ce4044"), 11)
+			txt(pill.x, pill.y + 5, str(s.chat.unread), 14, MILK, true, true)
 		x += 56
 	if s.minute >= 1410:
 		return
@@ -1154,6 +1222,24 @@ func timing():
 	var x := size.x / 2
 	var y := size.y - 237
 	panel(Rect2(x - 346, y, 692, 209), PANEL, 26)
+	if game.screen == "ac" and s.guarding():
+		icon("alert", x - 296, y + 44, 49)
+		txt(x - 256, y + 51, Lang.t("她正盯着开关。直接伸手一定会被抓。"), 23, RED, false, true, 563)
+		draw_dashed_line(Vector2(x - 313, y + 79), Vector2(x + 313, y + 79), Color("608291"), 2, 7)
+		var ready: bool = "booked" in s.used
+		cap(x - 305, y + 115, "Q", 43, SUN)
+		txt(
+			x - 248,
+			y + 122,
+			Lang.t("叫室友过来。听到信号再按住左键或 E。") if ready else Lang.t("在室友小群里约人打掩护"),
+			21,
+			MILK,
+			false,
+			true,
+			542
+		)
+		txt(x, y + 174, Lang.t("P  查看群聊      /      Esc  离开"), 18, SKY, true)
+		return
 	if game.screen == "ac":
 		var danger: bool = game.alert or game.watching
 		var cue := Lang.t("只听见冰箱的嗡嗡声。")
@@ -1204,6 +1290,9 @@ func conversation():
 	var story: bool = game.screen == "story"
 	var who := Lang.t(game.dialogue[game.line][0]) if story else Lang.t("室友")
 	var words := Lang.t(game.dialogue[game.line][1]) if story else Lang.t("阿姨，披萨盒沾了油，算纸类还是厨余啊？")
+	if not story and game.state.guarding():
+		who = Lang.t(game.state.NEIGHBORS[game.state.cover_person()])
+		words = Lang.t("阿姨，您看这张账单！这个月是不是抄错表了？")
 	var x := (size.x - 890.0) / 2
 	var y := size.y - 161
 	panel(Rect2(x, y, 890, 127), PANEL, 25)
@@ -1219,6 +1308,20 @@ func _draw():
 	buttons.clear()
 	if game.screen == "title":
 		title()
+	elif game.screen == "phone":
+		phone.draw(self, game.state)
+	elif game.screen == "cover" and game.state.guarding() and game.cover_time >= game.SIGNAL:
+		var x := size.x / 2
+		var y := size.y - 172
+		var left: float = maxf(0, game.SIGNAL + game.WINDOW - game.cover_time)
+		panel(Rect2(x - 345, y, 690, 139), PANEL)
+		icon("snow", x - 293, y + 43, 45)
+		txt(x - 250, y + 51, Lang.t("现在！按住左键或 E 满 2.1 秒"), 23, MINT, false, true, 455)
+		txt(x + 260, y + 50, Lang.t("%.1f 秒") % left, 22, SUN if left >= game.HOLD else RED, true, true)
+		block(Rect2(x - 300, y + 78, 600, 19), OUTLINE, 10)
+		if game.progress > 0:
+			block(Rect2(x - 300, y + 78, 600 * game.progress / game.HOLD, 19), MINT, 10)
+		block(Rect2(x - 300, y + 109, 600 * left / game.WINDOW, 6), SUN, 3)
 	elif game.screen in ["story", "cover"]:
 		conversation()
 	elif game.screen == "guide":

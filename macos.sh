@@ -75,5 +75,6 @@ if [[ "$action" == build ]]; then
     ensure_template
     godot_headless --export-release macOS build/AC-Fighting.app
     godot_headless --script tools/notices.gd
-    echo "Ready: build/AC-Fighting.app and build/NOTICE.txt"
+    cp docs/PLAYTEST.txt build/PLAYTEST.txt
+    echo "Ready: build/AC-Fighting.app, build/NOTICE.txt and build/PLAYTEST.txt"
 fi

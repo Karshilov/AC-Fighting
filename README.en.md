@@ -17,7 +17,7 @@ Open a terminal in the repository and run `./macos.sh play`. If extracting a ZIP
 ```sh
 ./macos.sh editor   # Open the project in Godot, then press F5
 ./macos.sh test     # Check rules, saves, interactions and maps in both languages
-./macos.sh build    # Test first, then create build/AC-Fighting.app and NOTICE.txt
+./macos.sh build    # Test first, then create build/AC-Fighting.app, NOTICE.txt and PLAYTEST.txt
 open build/AC-Fighting.app
 ```
 
@@ -40,7 +40,7 @@ On Windows x64, double-click `windows.cmd` or choose a command in PowerShell. Th
 .\windows.cmd build
 ```
 
-The Windows build produces an unsigned `build/AC-Fighting.exe` and a `build/AC-Fighting-Windows.zip` with license notices.
+The Windows build produces an unsigned `build/AC-Fighting.exe` and a `build/AC-Fighting-Windows.zip` with license notices and a bilingual playtest guide.
 
 On both platforms, only `build` needs export templates. If missing, the script downloads the official archive (about 1.26 GB), verifies it and extracts just the files for your platform. On Mac, templates go in `~/Library/Application Support/Godot/export_templates/4.6.3.stable/`. Downloads come from Godot's GitHub releases. See [tools/godot.cfg](tools/godot.cfg) for the pinned version and SHA-512 checksums. Playing requires neither export templates nor Lean.
 
@@ -58,7 +58,7 @@ Press E by your bed or an invited sleeping mat to turn in early. Midnight ends t
 | WASD and mouse | Walk and look around |
 | E or left click | Interact, slide your door, knock or advance dialogue. Esc skips a scene |
 | Hold left click at the thermostat | Hold for 2.1 seconds to start the AC. Let go early to admire the painting if Auntie turns around |
-| Q at the thermostat | Spend a favor to get cover from a roommate |
+| Q at the thermostat | Spend a favor for cover on ordinary days. When Auntie guards the switch, book cover first and operate it yourself on cue |
 | Space or left click | Plunge as the needle crosses the green zone |
 | Tab or M | Toggle the house map |
 | Q / E, left / right arrows or wheel on the map | Preview floors. You can also click floor tabs |
@@ -72,6 +72,12 @@ Press E by your bed or an invited sleeping mat to turn in early. Midnight ends t
 On your first night, ask the roommate in the lounge for news. Tomorrow they might be in their room. Face the door and press E to knock and pick up where you left off. Say hello as often as you like. One heart-to-heart per night costs 30 game minutes once you choose a reply.
 
 Look beside the fruit bowl in the kitchen. Press E on a glint to inspect a find, then P to check the house journal. Save the number on the receipt to order $12 beef noodles on a busy night. If you join a one-night invitation in chat, check back tomorrow for the follow-up.
+
+## Meter watch and roommate chat
+
+Press **P** for messages on the left and your meter and actions on the right. Purple bubbles are for roommates only. Scroll with the wheel or arrow keys. On ordinary evenings, ask for a free lookout to get an earlier warning on your first attempt.
+
+If Auntie brings a chair to the thermostat, she'll stay all evening. In roommate chat, spend a favor or cover a morning shift to arrange one distraction. Allow 15 game minutes. Press **E** at the thermostat, then **Q**. Wait for the chime and countdown. Within five seconds, hold left click or E for 2.1 uninterrupted seconds. Esc or a timeout uses up the attempt.
 
 ## Life in the house
 
@@ -107,6 +113,10 @@ Press P for messages. After a storm, ask for help or volunteer to help B01. With
 
 Find the sunburst clock in the living room. Listen for the mat, spoon, broom and footsteps. When they fall quiet, watch where Auntie looks. The upstairs hall has a pendulum clock. A digital clock hangs over the laundry downstairs. Moving a car pays the $5 you need to afford a fan. If you turn off the AC, you can restart it. Only the first start each evening gives an immediate boost. Save 45 minutes for toilet duty or pay $10.
 
+## Playtest feedback
+
+Share the [bilingual playtest guide](docs/PLAYTEST.txt) with the game. Open **Playtest notes** from pause or the ending screen. Copy the summary with the version, room, day and results on guard nights. Add an experience you loved or found confusing, then share it with whoever invited you. The game sends nothing automatically. Existing leases work. Guard and curtain statistics begin on the day of the update.
+
 ## Project layout
 
 The game uses the Compatibility renderer. [main.tscn](main.tscn) builds the house at runtime. Press F5 in the editor to see it.
@@ -115,6 +125,7 @@ The game uses the Compatibility renderer. [main.tscn](main.tscn) builds the hous
 | --- | --- |
 | [scripts/main.gd](scripts/main.gd) | Movement, line of sight, warnings, interaction, menus and saving |
 | [scripts/lease.gd](scripts/lease.gd) | Events, action rules, overnight settlement and save fields |
+| [scripts/power_watch.gd](scripts/power_watch.gd) and [house_chat.gd](scripts/house_chat.gd) | Meter checks, guard duty, cover arrangements and messages |
 | [scripts/house_stories.gd](scripts/house_stories.gd) and [conversations.gd](scripts/conversations.gd) | Roommate memories, branching conversations, one-night invitations and keepsakes |
 | [scripts/world/](scripts/world/) | Rooms and furniture, three clocks, Auntie’s routine, tenant models and door access |
 | [scripts/map/](scripts/map/) | `floor_plan.gd` caches geometry, `furniture.gd` draws furnishings and `map_view.gd` overlays live state |
