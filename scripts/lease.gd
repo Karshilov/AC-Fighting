@@ -3,9 +3,15 @@ extends RefCounted
 # Simulate the evening after work. Exploration and time skips share one clock.
 const START := 16.0 * 60
 const MIDNIGHT := 24.0 * 60
-const CLOCK_RATE := 2.0
+const CLOCK_RATE := 1.0
+const Stories = preload("res://scripts/house_stories.gd")
 const DRY_MINUTES := 45.0
 const DURATIONS := {
+	"answer_a": 30,
+	"answer_b": 30,
+	"order": 35,
+	"join_event": 25,
+	"portrait": 30,
 	"meal": 85,
 	"packed": 85,
 	"extra": 85,
@@ -101,6 +107,7 @@ const SAVE_FIELDS := LEASE_FIELDS + ROOM_FIELDS + VISIT_FIELDS
 const ACTIVITIES := ["yoga", "kitchen", "sweep"]
 const NEIGHBORS := ["小夏", "阿杰", "安安", "小宇", "阿洛"]
 const FAN_NEWS := "室友  ·  小风扇到啦！还有张凉席，睡不着就来敲门吧。"
+var stories := Stories.new()
 var guest_nights := 0
 var invitation_used := false
 var carpet := Carpet.DRY
@@ -336,7 +343,7 @@ func speed() -> float:
 
 
 func snapshot() -> Dictionary:
-	var result := {}
+	var result := {"stories": stories.snapshot()}
 	for key in SAVE_FIELDS:
 		result[key] = get(key)
 	return result.duplicate(true)
@@ -383,6 +390,13 @@ func restore(data: Dictionary) -> bool:
 		and (data.guest_nights not in [0, 1, 2] or (data.guest_nights > 0 and not data.invitation_used))
 	):
 		return false
+	var restored := Stories.new()
+	if data.has("stories"):
+		if not restored.restore(data.stories):
+			return false
+	else:
+		restored.seed_id = hash([data.away_start, data.get("room", 0)])
+	stories = restored
 	for key in keys:
 		set(key, data[key])
 	if history.is_empty():
@@ -403,11 +417,13 @@ func apply_delta(delta: Vector2i):
 	change(delta.x, delta.y)
 
 
-func available(id: String) -> bool:
+func available(id: String, person := -1) -> bool:
 	if decision or ending != "":
 		return false
 	if minute >= MIDNIGHT or minute + duration(id) > MIDNIGHT:
 		return false
+	if id in Stories.ACTIONS:
+		return stories.available(self, id, person)
 	if id in ["ask", "call", "trade", "join", "decline", "drain"]:
 		if carpet != Carpet.FLOODED:
 			return false
@@ -494,12 +510,16 @@ func skip_minutes(minutes: float):
 	tick(minutes)
 
 
-func act(id: String) -> bool:
-	if not available(id):
+func act(id: String, person := -1) -> bool:
+	if not available(id, person):
 		return false
 	# Skip the time spent doing a chore before applying its result. Water can't
 	# start evaporating during the joint cleanup itself.
 	skip_minutes(duration(id))
+	if id in Stories.ACTIONS:
+		stories.resolve(self, id, person)
+		record()
+		return true
 	match id:
 		"visit_one", "visit_two":
 			guest_nights = 1 if id == "visit_one" else 2
@@ -841,6 +861,7 @@ func next_day() -> void:
 	var breakfast := breakfast_gain()
 	day += 1
 	minute = START + (120 if debt else 0)
+	var joined := "join_event" in used
 	var owed := debt
 	debt = false
 	used.clear()
@@ -904,3 +925,4 @@ func next_day() -> void:
 	if day == fan_day():
 		message = FAN_NEWS
 		record()
+	stories.morning(self, joined)

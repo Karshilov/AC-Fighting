@@ -4,11 +4,13 @@
 
 ## Evening clock
 
-Five real seconds equal ten in-game minutes. A full evening from 16:00 to midnight takes four minutes if you only explore. Covering a shift costs the first two hours. Time also passes while using the thermostat or aiming a plunge. Decisions in menus and dialogue pause time. A chore must fit before midnight.
+One real second advances one game minute. A full evening from 16:00 to midnight takes eight minutes if you only explore. Covering a shift costs the first two hours. Time also passes while using the thermostat or aiming a plunge. Decisions in menus and dialogue pause time. A chore must fit before midnight.
 
 | Chore | Minutes |
 | --- | ---: |
-| Move a car | 30 |
+| Accept an invitation | 25 |
+| Move a car, have a heart-to-heart or take the group photo | 30 |
+| Delivery | 35 |
 | Plunge the toilet | 45 |
 | Swap laundry | 60 |
 | Wash, sweep or listen to music | 75 |
@@ -19,17 +21,20 @@ Fatigue costs 1, 2, 3 and 5 per meter starting on days 1, 8, 21 and 31. Each ful
 
 ## Simulated results
 
-Each cell shows the percentage reaching night 40 and the median score among finishers. A dash means no finishers. [The simulator](../tests/balance.gd) ran 21 strategies on three floors with 512 seeds each, for 32,256 leases. These are scripted playthroughs.
+Each cell shows the percentage reaching night 40 and the median score among finishers. A dash means no finishers. [The simulator](../tests/balance.gd) ran 22 strategies on three floors with 512 seeds each, for 33,792 leases. These are scripted playthroughs.
 
 | Strategy | 101 | 201 | B01 |
 | --- | --- | --- | --- |
-| `casual` | 100.0% · 152 | 93.4% · 126 | 100.0% · 117 |
-| `curtains` | 100.0% · 159 | 100.0% · 147 | 100.0% · 117 |
-| `regular` | 100.0% · 182 | 100.0% · 184 | 100.0% · 174 |
-| `planner` | 100.0% · 187 | 100.0% · 191 | 100.0% · 182 |
-| `early` | 100.0% · 192 | 100.0% · 194 | 100.0% · 191 |
+| `casual` | 100.0% · 153 | 96.1% · 129 | 100.0% · 122 |
+| `social` | 100.0% · 173 | 100.0% · 171 | 100.0% · 168 |
+| `curtains` | 100.0% · 161 | 100.0% · 150 | 100.0% · 122 |
+| `regular` | 100.0% · 186 | 100.0% · 189 | 100.0% · 183 |
+| `planner` | 100.0% · 188 | 100.0% · 192 | 100.0% · 186 |
+| `early` | 100.0% · 194 | 100.0% · 196 | 100.0% · 193 |
 | `rush` | 75.6% · 46 | 32.6% · 38 | 0.0% · - |
-| `no_help` | 100.0% · 187 | 100.0% · 191 | 0.0% · - |
+| `no_help` | 100.0% · 188 | 100.0% · 192 | 0.0% · - |
+
+The `social` profile uses the same 90-second exploration allowance as the basic routine. It collects finds as they appear, returns the badge and joins all invitations. It talks to the lounge roommate every third day from day 1, recreates the photo once eligible and tries delivery at 72 health or lower or 70 mood or lower. Other profiles skip these stories. Comparing profiles measures the combined effect of those choices.
 
 Basic routines (`casual`) allow 90 real seconds for exploration per evening. With curtains and a breeze (`curtains`), 201 gains the most. Regular players allow 55 seconds. Planners and other active profiles allow 38 seconds. The early profile skips unnecessary laundry and sometimes music. The rush profile prioritizes AC, food and rest. The no-help profile never drains B01. The simulations leave the optional shared fan visit unused and model walking as one time allowance. They do not measure actual player speed or recognition of sounds.
 
@@ -47,11 +52,14 @@ Costs and gains below are in health, then mood.
 
 ## Cash, favors and actions
 
-Start with $20. Another $12 arrives on days 8, 15, 22, 29 and 36 for a total of $80. Paying for all 14 duties across 40 days costs $140. A fan, robot, earplugs and flat containers cost $88 together. Buying everything and paying every fee requires at least 30 car moves. The first day guarantees a request. Each later day has a 48% chance, for 19.72 expected requests in total. Assuming independent daily requests, the chance of at least 30 is about 0.074%, even before accounting for payment timing and available time. At these prices, paying makes sense on a busy day or when a sloppy plunge would be costly.
+Start with $20. Another $12 arrives on days 8, 15, 22, 29 and 36 for a total of $80. Paying for all 14 duties across 40 days costs $140. A fan, robot, earplugs and flat containers cost $88 together. With no yard sale or takeout, buying everything and paying every fee requires at least 30 car moves. The optional sale pays $5 and saves one move. The first day guarantees a request. Each later day has a 48% chance, for 19.72 expected requests in total. Assuming independent daily requests, the chance of at least 30 is about 0.074%, even before accounting for payment timing and available time. At these prices, paying makes sense on a busy day or when a sloppy plunge would be costly.
 
 | One action | Health | Mood | Other effects |
 | --- | ---: | ---: | --- |
-| Meal | +3 | +1 | Once a day. Can include breakfast prep |
+| Home cooking | +3 | +1 | Once a day. Can include breakfast prep |
+| Noodle delivery | +14 | +18 | $12, replaces dinner, no breakfast |
+| Heart-to-heart | 0 | +2 | Once per evening. A favor has a 40%, 55%, then 70% chance with the same person. The chance stays at 70% |
+| Recreate the photo | 0 | +5 | Once per lease |
 | Music | +1 | +4 | Once a day |
 | Wash your shirt | 0 | +2 | Before an interview, a clean shirt adds 5 mood at night, a dirty one costs 4. A laundry swap also gets the shirt washed and earns a favor next morning |
 | Perfect / ordinary plunge | −1 / −3 | +2 / −3 | Both remove 8 mess. Pay $10 to skip duty instantly. Outstanding duty costs 10 mood that night |
@@ -72,4 +80,4 @@ From the repository root, run `./macos.sh balance` or `.\windows.cmd balance`. T
 godot --headless --path . --script tests/balance.gd -- --variants --probes --first=2500 --runs=512
 ```
 
-Run `lean tests/Balance.lean` for [arithmetic checks](../tests/Balance.lean) covering fatigue, task time, cooling, money and breakfast. With sustained flooding and three previous wet nights, a B01 tenant sleeping at home loses at least 15 mood to mildew. Even giving every applicable positive action and breakfast their maximum, mood falls by at least one on a non-interview day. Sleeping at a host's place falls outside this bound. The proof covers those assumptions. [Lease tests](../tests/lease_test.gd) check corresponding game values.
+Run `lean tests/Balance.lean` for [arithmetic checks](../tests/Balance.lean) covering fatigue, task time, cooling, money and breakfast. With sustained flooding and three previous wet nights, a B01 tenant sleeping at home loses at least 15 mood to mildew. With only basic chores, cooking and breakfast at their maximum, mood falls by at least one on a non-interview day. This bound excludes visits, delivery, conversations, the group photo and invitation rewards. A separate proof compares delivery and cooking with capped meters. The proof covers those assumptions. [Lease tests](../tests/lease_test.gd) check corresponding game values.

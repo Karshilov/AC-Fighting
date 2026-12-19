@@ -6,7 +6,7 @@ Chicago's North Shore, midsummer. It's 86°F in your room. A message pops up in 
 
 The story draws on a real summer rental. The people, address, dialogue and sequence of events are fictional. The comedy comes from five people sharing a house and having completely different ideas about how to live in it.
 
-See the [balance report](BALANCE.en.md) for numbers and simulations. The next sections reveal the basement tenant's secret.
+See the [balance report](BALANCE.en.md) for numbers and simulations. The following sections contain spoilers for the basement, keepsakes and endings.
 
 ## The rhythm of a day
 
@@ -14,7 +14,7 @@ Higher health and mood are both good. Stress equals 100 minus mood. Health affec
 
 Auntie greets you with keys and iced watermelon. The first evening ends facing your bedroom window. Ask about AC and get her answer. If it's already running, you ask to leave it on. Press E or click to advance, Esc to skip.
 
-You get home at 16:00 or 18:00 after covering a shift. Each real second advances two game minutes. Walking, waiting, reaching for the thermostat and aiming the plunger use real time. Maps, chat, menus, the fridge puzzle and story scenes pause the clock. Long chores skip the minutes shown. Sleep early for relief or settle automatically at midnight. Move out on night 30 or risk ten more nights for a separate ending.
+You get home at 16:00 or 18:00 after covering a shift. Each real second advances one game minute. Walking, waiting, reaching for the thermostat and aiming the plunger use real time. Maps, chat, menus, the fridge puzzle and story scenes pause the clock. Long chores skip the minutes shown. Sleep early for relief or settle automatically at midnight. Move out on night 30 or risk ten more nights for a separate ending.
 
 A living room sunburst clock, a longcase clock upstairs and a basement digital clock all read lease time. At home, Auntie changes activities on the hour between cooking, sweeping and yoga. She may go out all evening or run a one-hour errand at 18:00 or 20:00. Listen for her footsteps, spoon, broom or clothing in space. A clink or sudden pause can precede a glance. The score moves to a darker variation as tension rises. Press Q for a roommate to walk over and ask about recycling while you start the AC.
 
@@ -35,6 +35,25 @@ Upstairs runs 6°F above the main floor on sunny days and 3°F above it at night
 In B01, you hear the central blower firsthand. Upstairs tries to turn on the AC at 17:00 on day one, with a 64% chance one hour after you get home on later days. Go turn it off, buy earplugs or spend a favor to arrange quiet in advance. Leaving it on overnight costs 3 health and 9 mood from cold and noise alone. Earplugs cut the mood cost to 3.
 
 If you live above ground, B01 may complain anonymously or come upstairs to shut off the AC. With a dry carpet and no agreement, the chance of a shutoff is 37%, rising to 54% from 22:00 onward. There's a separate 21% chance of a complaint. Talk to him on the stairs, witness the shutoff or investigate downstairs. You can restart the AC after switching it off yourself. If B01 cut the power, negotiate first. Watch for Auntie on either restart. If you try to sleep while a reaction is pending, a noise interrupts you and you can reconsider.
+
+## Getting to know the household
+
+One roommate spends the evening in the lounge. When Auntie changes activities on the hour, the same roommate stays through conversation and time skips. Knock on bedroom doors to find the others. Availability still depends on who is helping with a flood, hosting a guest or heading for the thermostat.
+
+Each of the five rooms has a three-part story. You occupy one room and the other four tenants remember their own choices. Xia rescues a basil plant, Jay finishes a tune, An paints the rental, Yu wants to teach astronomy and Luo records the house. Your replies shape the conversation, the next opening line and the farewell at move-out. Six everyday topics rotate after a personal story ends. Small talk is free. Commit to a reply to spend 30 minutes on one heart-to-heart per evening and gain 2 mood. The chance of a favor from the same person rises from 40% to 55% and then 70%. Reloading keeps that evening's roll.
+
+Six one-night invitations appear in chat. The first pair involves watermelon and a yard sale. The next two involve returning a cat and finding a button. An extra bowl and a voice note from tomorrow come later. Dates and the order within each pair vary by lease. Joining takes 25 minutes. Check back the following day for the response and reward. Skipping an invitation has no penalty.
+
+### Keepsakes
+
+| Clue | Follow-up |
+| --- | --- |
+| Receipt on the kitchen table from day 1 | Press P for delivery. Replaces dinner and leaves no breakfast |
+| Old snapshot from days 2–4 | Find the previous tenants' note on the upstairs checkerboard |
+| Lost badge from days 3–6 | Check the sofa or window bench. Return it for 2 favors. Confirming theft triggers the arrest ending |
+| Tape from days 5–9 | Check the basement boxes. Replay its tune in the journal |
+
+Each item stays until you find it. Collect both the old photo and the tape and have heart-to-hearts with two different people. Open the journal to spend 30 minutes recreating the photo, gain 5 mood and leave a print on the round table in the lounge. On a normal move-out the next tenants write back.
 
 ## The carpet after rain
 

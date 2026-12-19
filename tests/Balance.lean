@@ -38,8 +38,8 @@ theorem relief (temp : Nat) :
 
 -- B01 resident sleeping at home, no drainage for three previous nights.
 -- The daily caps are separate, so this overestimates what fits before midnight.
--- A clean shirt on interview night can add five points. Staying with a host
--- deliberately falls outside this lemma.
+-- A clean shirt on interview night can add five points. This bound excludes
+-- visits, delivery, heart-to-hearts, photos and optional invitation rewards.
 theorem flooded_day (rest meal wash cleaning duty breakfast night : Int)
     (interview : Bool)
     (hr : rest ≤ 4) (hm : meal ≤ 1) (hw : wash ≤ 2) (hc : cleaning ≤ 3)
@@ -57,9 +57,18 @@ theorem box_tradeoff : gross 45 < 300 ∧ 300 < gross 20 ∧ gross 20 < gross 0 
   decide
 
 -- A necessary cash condition irrespective of purchase order. This ideal
--- budget ignores when requests arrive and how much time the driver can spare.
+-- budget excludes the optional yard sale, meals out and available time.
 theorem full_cart (moves : Nat) :
     (20 + 5 * 12 + moves * 5 ≥ 14 * 10 + 25 + 55 + 3 + 5) ↔ 30 ≤ moves := by
+  omega
+
+-- On a night with room for dinner but no breakfast, delivery buys a larger
+-- recovery even if one meter is capped. Neither meter can exceed 100.
+theorem delivery (hp mood : Nat) (h : hp < 97 ∨ mood < 99) :
+    min 100 (hp + 3) ≤ min 100 (hp + 14) ∧
+    min 100 (mood + 1) ≤ min 100 (mood + 18) ∧
+    min 100 (hp + 3) + min 100 (mood + 1) < min 100 (hp + 14) + min 100 (mood + 18) ∧
+    min 100 (hp + 14) + min 100 (mood + 18) ≤ 200 := by
   omega
 
 end LeaseBalance

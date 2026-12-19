@@ -1,5 +1,7 @@
 extends Control
 
+const Album = preload("res://scripts/ui/album.gd")
+const StoryPanel = preload("res://scripts/ui/story_panel.gd")
 const Lang = preload("res://scripts/i18n/language.gd")
 const INK := Color("193949")
 const SEA := Color("146c66")
@@ -15,6 +17,17 @@ const OUTLINE := Color("112d38")
 const WARM := Color("ffae66")
 const WEATHER_ICONS := ["wind", "sun", "music", "rain", "storm"]
 const MENU_ICONS := {
+	"invite": "chat",
+	"deep": "chat",
+	"neighbor": "chat",
+	"gossip": "chat",
+	"reply": "favor",
+	"journal": "list",
+	"find": "bag",
+	"badge": "key",
+	"confirm_theft": "alert",
+	"delivery": "box",
+	"album": "day",
 	"rooms": "key",
 	"knock": "chat",
 	"window": "wind",
@@ -40,6 +53,21 @@ const MENU_ICONS := {
 	"ending": "day"
 }
 const BUTTON_ICONS := {
+	"invite": "chat",
+	"join_event": "favor",
+	"read_tape": "music",
+	"read_photo": "day",
+	"read_receipt": "box",
+	"read_badge": "key",
+	"deep": "chat",
+	"gossip": "home",
+	"delivery": "box",
+	"order": "coin",
+	"journal": "list",
+	"give_back": "favor",
+	"steal": "alert",
+	"portrait": "day",
+	"album": "day",
 	"random": "dice",
 	"room0": "plant",
 	"room1": "music",
@@ -286,7 +314,11 @@ func choose(i: int):
 		game.notify(Lang.t("这件事要 %d 分钟，今晚来不及了。") % cost)
 	elif id in ["visit_one", "visit_two", "agree", "quiet", "call", "borrow"]:
 		game.notify(Lang.t("这得花 %d 人情。你现在有 %d。") % [2 if id == "visit_two" else 1, s.favors])
-	elif id == "pay" or (id in ["fan", "robot", "plugs", "boxes"] and not s.get(id)):
+	elif id == "portrait":
+		game.notify(Lang.t("再认识一位室友吧。得和两位不同的人深聊过。"))
+	elif id == "order" and "meal" in s.used:
+		game.notify(Lang.t("今晚已经吃过了，明天再点吧。"))
+	elif id in ["pay", "order"] or (id in ["fan", "robot", "plugs", "boxes"] and not s.get(id)):
 		game.notify(Lang.t("零钱不够。帮忙挪车能赚 $5。"))
 
 
@@ -389,6 +421,8 @@ func refresh():
 	lines.clear()
 	stats.clear()
 	var s = game.state
+	if game.screen in StoryPanel.SCREENS:
+		StoryPanel.fill(self, game, s)
 	match game.screen:
 		"guide":
 			floor_map.open(game.floor_id())
@@ -450,17 +484,8 @@ func refresh():
 				if s.discovered:
 					options.append([Lang.t("聊聊空调"), "tenant"])
 			else:
-				lines = [
-					Lang.t(
-						[
-							"正给花换盆呢，手上全是土。晚点聊？",
-							"这段还差两个小节，等我练完！",
-							"画还没干，可别蹭到衣服上。",
-							"刚关灯看星星呢，明天聊吧。",
-							"我在录音，等我录完这条。"
-						][i]
-					)
-				]
+				lines = [Lang.t(s.stories.greeting(s, i))]
+			StoryPanel.talk_option(self, s)
 			options.append([Lang.t("晚点再聊"), "play"])
 		"phone":
 			heading = Lang.t("北郊温馨大家庭   /   群聊")
@@ -497,6 +522,12 @@ func refresh():
 				)
 			elif s.room != 4 and s.discovered and not s.agreed:
 				options.append([Lang.t("跟 B01 商量今晚的空调    ·    1 人情"), "agree", s.available("agree")])
+			var invite: Dictionary = s.stories.invitation(s)
+			if not invite.is_empty():
+				options.append([Lang.t("今晚限定    ") + Lang.t(invite.title), "invite"])
+			if "receipt" in s.stories.found:
+				options.append([Lang.t("北岸面馆") + "    " + s.stories.NUMBER, "delivery"])
+			options.append([Lang.t("合租手记    %d / 4") % s.stories.found.size(), "journal"])
 			options.append([Lang.t("收起手机"), "play"])
 		"leak", "carpet":
 			heading = "B01   /   " + (Lang.t("窗井又漫水了") if s.carpet == s.Carpet.FLOODED else Lang.t("地毯还没干"))
@@ -605,7 +636,9 @@ func refresh():
 		"manual":
 			heading = Lang.t("合租手册   /   第 %d 天") % s.day
 			lines = [
-				Lang.t("16:00 回家。现实 5 秒过 10 分钟，地图和菜单暂停。"),
+				Lang.t("16:00 回家。现实 1 秒过 1 分钟，地图和菜单暂停。"),
+				Lang.t("亮闪闪的小物件可以拾取。按 P 翻手记、查线索。"),
+				Lang.t("和室友深聊有机会获得人情，每晚一次。"),
 				Lang.t("健康影响脚步和预警，心态决定疏通绿区。"),
 				Lang.t("任一项归零就得提前退房。"),
 				Lang.t("午夜自动入睡。早睡能抵疲劳，床边按 E 可预览。"),
@@ -738,7 +771,8 @@ func refresh():
 			options = [[Lang.t("再住十天"), "stay"], [Lang.t("现在退房，保留分数"), "leave"]]
 		"ending":
 			heading = Lang.t(s.ending)
-			var bad: bool = s.hp == 0 or s.calm == 0
+			var arrested: bool = s.ending == s.stories.ARREST
+			var bad: bool = s.hp == 0 or s.calm == 0 or arrested
 			var story := Lang.t("你搬走那天，阿姨问新租客：「你怕热吗？」")
 			if s.day == 40:
 				story = Lang.t("新家第一晚。你把空调调到 74°F，第一次没回头。")
@@ -753,6 +787,19 @@ func refresh():
 				["aunt", Lang.t("被抓"), Lang.t("%d 次") % s.caught, WARM]
 			]
 			lines = [story, Lang.t("BAD END   /   提前离开") if bad else Lang.t("退房评分    %d / 200") % s.score]
+			if arrested:
+				lines = [
+					Lang.t("猫眼外，蓝光照亮了走廊。室友报了警，工牌是涉密实验室的通行证。"),
+					Lang.t("警察从你口袋里找到了那张卡。你因盗窃被捕了。"),
+					Lang.t("BAD END   /   提前离开")
+				]
+			elif not bad and s.stories.portrait_day > 0:
+				lines.insert(1, Lang.t("新租客发来一张照片。你们的合影旁边，又多了五张笑脸。"))
+			if not bad:
+				for i in s.NEIGHBORS.size():
+					var note: String = s.stories.farewell(i)
+					if note != "":
+						lines.append(Lang.t(s.NEIGHBORS[i]) + "  ·  " + Lang.t(note))
 			options = [[Lang.t("重新入住"), "new"], [Lang.t("退出游戏"), "quit"]]
 	var raw_lines := lines
 	lines = []
@@ -803,16 +850,27 @@ func title():
 	)
 
 
+func wide() -> bool:
+	return size.x >= 1250
+
+
 func modal():
-	draw_rect(Rect2(Vector2.ZERO, size), Color("09233222") if game.screen == "knock" else Color("09233298"))
+	var chat: bool = game.screen == "knock" or game.screen in game.CHAT
+	draw_rect(Rect2(Vector2.ZERO, size), Color("09233222") if chat else Color("09233298"))
 	var summary_h := 0 if stats.is_empty() else 84
 	var fixed_height := 158.0 + options.size() * 61 + summary_h
 	var spacing := minf(34.0, (size.y - fixed_height - 20) / maxi(1, lines.size()))
 	var h := fixed_height + lines.size() * spacing
 	var x := roundf((size.x - 680) / 2)
 	var y := roundf((size.y - h) / 2)
-	if game.screen == "knock":
-		y = size.y - h - 22
+	if chat:
+		if wide():
+			x = size.x - 730
+		else:
+			y = size.y - h - 22
+	if wide() and (game.screen == "album" or (game.screen == "find" and game.keepsake == "photo")):
+		x = size.x - 730
+		Album.draw(self, game, game.screen == "find", x * 0.5)
 	panel(Rect2(x, y, 680, h), MILK, 27)
 	block(Rect2(x + 2, y + 2, 676, 87), INK, 24)
 	draw_rect(Rect2(x + 2, y + 55, 676, 34), INK)
@@ -820,7 +878,23 @@ func modal():
 	draw_circle(Vector2(x + 53, y + 45), 29, MILK, true, -1, true)
 	icon(MENU_ICONS.get(game.screen, "home"), x + 53, y + 45, 46)
 	var title_size := 29 if heading.length() < 19 else 25
-	var timed: bool = game.screen in ["wc", "bed", "drive", "clean", "wash", "meal", "carpet", "leak"]
+	var timed: bool = (
+		game.screen
+		in [
+			"invite",
+			"deep",
+			"journal",
+			"delivery",
+			"wc",
+			"bed",
+			"drive",
+			"clean",
+			"wash",
+			"meal",
+			"carpet",
+			"leak"
+		]
+	)
 	txt(x + 101, y + 55, heading, title_size, MILK, false, true, 366 if timed else 414)
 	if timed:
 		icon("time", x + 501, y + 44, 29)

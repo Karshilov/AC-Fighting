@@ -23,6 +23,7 @@ var plaques := []
 var fan_points := []
 var roommate: Node3D
 var clocks := preload("res://scripts/world/clocks.gd").new()
+var keepsakes := preload("res://scripts/world/keepsakes.gd").new()
 var people := preload("res://scripts/world/household.gd").new()
 var wheel: Node3D
 var sun_patches := []
@@ -56,6 +57,7 @@ func build(typeface: SystemFont):
 	utilities()
 	clocks.build(self)
 	people.build(self)
+	keepsakes.build(self)
 	roommate = people.residents[4]
 	for i in range(1, ROUTE.size()):
 		route_length += ROUTE[i - 1].distance_to(ROUTE[i])
@@ -206,7 +208,7 @@ func east_side(level: int):
 		solid(pos, Vector3(1.22, 0.53, 0.9))
 	var table := Vector3(8.5, y + 0.55, -2.2)
 	plan.place("dining", cyl(table, 0.68, 0.08, OAK))
-	solid(table, Vector3(1.13, 0.8, 1.12))
+	solid(table - Vector3.UP * 0.25, Vector3(1.13, 0.58, 1.12))
 	cyl(table - Vector3.UP * 0.28, 0.13, 0.54, WOOD)
 	for j in 3:
 		box(table + Vector3(0, 0.07 + j * 0.06, 0), Vector3(0.54, 0.05, 0.37), FABRICS[j]).rotation.y = (
@@ -629,6 +631,7 @@ func sync(state):
 	puddles.visible = state.carpet == Rental.Carpet.FLOODED
 	drip.visible = showers.visible and stain.visible
 	people.sync(self, state)
+	keepsakes.sync(self, state)
 	if stain.visible:
 		targets.carpet = Vector3(-4.45, -3.11, 7.39)
 	else:
@@ -648,6 +651,7 @@ func evening(hour: int):
 
 
 func ambience(s, t: float, dt: float):
+	keepsakes.animate(t)
 	if s.ac:
 		wheel.rotation.z += dt * 6.4
 	flags[s.room].rotation.x = 0.09 if s.weather == 1 else 0.7 + sin(t * 4.3) * 0.38

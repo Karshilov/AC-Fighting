@@ -6,6 +6,7 @@ const House = preload("res://scripts/world/house.gd")
 const HUD = preload("res://scripts/ui/hud.gd")
 const Sound = preload("res://scripts/sound.gd")
 const SAVE_PATH := "user://lease_v1.save"
+const CHAT := ["neighbor", "deep", "reply", "gossip"]
 const NAMES := {
 	"ac": "温控器",
 	"wc": "厕所值日",
@@ -32,6 +33,8 @@ var player := CharacterBody3D.new()
 var camera := Camera3D.new()
 var screen := "title"
 var focus := ""
+var speaker := -1
+var keepsake := ""
 var dialogue := []
 var line := 0
 var cover_time := 0.0
@@ -158,7 +161,8 @@ func start_game(resume := false, room_id := 0):
 	time = 0
 	hint_time = 0
 	commit()
-	sound.play("start")
+	if state.ending.is_empty():
+		sound.play("start")
 
 
 func start_evening():
@@ -168,7 +172,7 @@ func start_evening():
 	house.routine.set_activity(house, state.activity(), true)
 
 
-func commit():
+func commit(next_screen := "play"):
 	hint_time = 0
 	sync_house()
 	if state.reaction >= 2:
@@ -177,19 +181,38 @@ func commit():
 	message_time = 6.0
 	if state.ending != "":
 		show_screen("ending")
-		sound.play("dark" if state.hp * state.calm == 0 else "start")
+		sound.play(
+			(
+				"arrest"
+				if state.ending == Lease.Stories.ARREST
+				else "dark" if state.hp * state.calm == 0 else "start"
+			)
+		)
 	elif state.decision:
 		show_screen("choice")
 	else:
-		show_screen("play")
+		show_screen(next_screen)
 
 
 func show_screen(name_: String):
-	if house.people.answering >= 0 and name_ not in ["knock", "tenant", "leak"]:
+	var chatting := name_ in CHAT
+	if house.people.answering >= 0 and name_ not in ["knock", "tenant", "leak"] and not chatting:
 		camera.global_transform = return_view
 		var door: int = house.people.answering
 		house.people.finish_knock(state)
 		sound.play("open" if house.people.is_open(door) else "shut")
+	elif screen in CHAT and not chatting:
+		camera.global_transform = return_view
+	if name_ in ["knock", "neighbor"]:
+		speaker = house.people.answering if name_ == "knock" else house.people.common_tenant(state)
+		if name_ == "neighbor":
+			return_view = camera.global_transform
+			var person = house.people.residents[speaker]
+			camera.look_at(person.position + Vector3.UP * 1.32)
+		if hud.wide():
+			camera.rotate_object_local(Vector3.UP, -0.50)
+	house.people.talking = speaker if chatting else -1
+	house.people.listener = camera.global_position
 	if name_ == "pause":
 		save_game()
 	screen = name_
@@ -533,9 +556,9 @@ func _process(dt):
 	sound.listen(
 		dt, house.aunt, "walk" if not routine.route.is_empty() else routine.activity, alert, watching, live
 	)
-	if live or house.people.answering >= 0 or screen == "cover":
+	if live or house.people.answering >= 0 or screen == "cover" or screen in CHAT:
 		house.people.tick_doors(dt, player.position, state)
-		if house.people.answering >= 0:
+		if house.people.answering >= 0 or screen in CHAT:
 			time += dt
 		house.people.arrange(state, time)
 	if screen == "cover":
@@ -606,6 +629,17 @@ func interact():
 		return
 	aim_at_art = false
 	hint_time = 0
+	if focus in Lease.Stories.ITEMS:
+		if state.stories.present(state, focus):
+			keepsake = focus
+			if focus == "badge":
+				show_screen("badge")
+			else:
+				execute(focus, "find")
+		return
+	if focus == "portrait":
+		show_screen("album")
+		return
 	if focus.begins_with("door"):
 		var i := focus.right(1).to_int()
 		if state.can_enter(i) or current_room() == i:
@@ -659,16 +693,7 @@ func interact():
 			else:
 				show_screen("ac")
 		"neighbor":
-			var i := house.people.common_tenant(state)
-			if i >= 0:
-				var chat := Lang.t("挪完车了？谢谢，油钱收到了吧？") if "move" in state.used else Lang.t("冰箱里还有点空，要借格子就说一声。")
-				if state.parking:
-					chat = Lang.t("我等会儿得用车，能去前门帮我挪一下吗？")
-				elif state.wash_due and not state.shirt:
-					chat = Lang.t("你明天面试吧？去洗衣房看看，咱俩可以换着洗。")
-				elif state.favors > 0 and state.aunt_present():
-					chat = Lang.t("想开空调就叫我，我去跟阿姨聊两句。")
-				notify(Lang.t(Lease.NEIGHBORS[i]) + "  ·  " + chat)
+			show_screen("neighbor")
 		"tenant", "unit":
 			if focus == "tenant" and state.reaction >= 2:
 				state.talk_to_runner()
@@ -717,11 +742,11 @@ func hit():
 	execute("perfect" if absf(sin(angle)) <= state.tolerance() else "plunge")
 
 
-func execute(id: String):
+func execute(id: String, after := "play"):
 	var old_time := state.clock_text()
 	var before_ac := state.ac
 	var wet := state.carpet == Lease.Carpet.DAMP
-	if state.act(id):
+	if state.act(id, speaker):
 		recap_time = 0.0
 		elapsed_hint_time = 0.0
 		if state.duration(id) > 0:
@@ -738,11 +763,17 @@ func execute(id: String):
 			elapsed_hint_time = 3.2
 		if id == "assist":
 			reset_glance()
-		commit()
+		commit(after)
+		if screen == "ending":
+			return
 		if id in ["ac", "assist", "off"] or (id == "quiet" and before_ac):
 			sound.play("switch")
 		elif id == "drain":
 			sound.play("mop")
+		elif id in ["tape", "portrait", "order"]:
+			sound.play(id)
+		elif id in Lease.Stories.TALK:
+			sound.play("bond" if "bond" in state.used else "talk")
 		else:
 			sound.play("dark" if id in ["caught", "plunge"] else "ok")
 	else:
@@ -799,6 +830,17 @@ func select(id: String):
 			show_screen("pack")
 		"map":
 			show_screen("guide")
+		"answer_a", "answer_b":
+			execute(id, "reply")
+		"give_back", "steal", "order", "join_event":
+			execute(id)
+		"portrait":
+			execute(id, "album")
+		"read_receipt", "read_photo", "read_badge", "read_tape":
+			keepsake = id.trim_prefix("read_")
+			if keepsake == "tape":
+				sound.play("tape")
+			show_screen("find")
 		"visit_one", "visit_two", "ask", "call", "join", "decline", "drain", "trade":
 			execute(id)
 		"rest", "pay", "fan", "robot", "move", "meal", "extra", "clean", "plugs", "boxes", "clip", "tag", "window", "blind", "off", "agree", "quiet", "wash", "swap", "borrow":
@@ -845,8 +887,12 @@ func local_temp() -> int:
 
 
 func focus_label() -> String:
+	if focus in Lease.Stories.ITEMS:
+		return Lang.t(Lease.Stories.TITLES[focus])
+	if focus == "portrait":
+		return Lang.t("我们的合影")
 	if focus == "neighbor":
-		return Lang.t("和室友说话")
+		return Lang.t(Lease.NEIGHBORS[house.people.common_tenant(state)]) + "  ·  " + Lang.t("聊一会儿")
 	if focus == "mat":
 		return Lang.t("我的凉席")
 	if focus.begins_with("door"):

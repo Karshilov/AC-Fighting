@@ -3,7 +3,7 @@ extends SceneTree
 # Play real leases through their public actions. Only human timing and choices
 # are modelled. A daily seed keeps weather independent of UI/skill randomness.
 const Lease = preload("res://scripts/lease.gd")
-const MAIN := ["sleep", "routine", "rush", "stall", "fan", "casual", "regular", "planner"]
+const MAIN := ["sleep", "routine", "rush", "stall", "fan", "casual", "social", "regular", "planner"]
 const VARIANTS := ["no_fan", "no_robot", "no_cooling", "no_help", "pay", "simple", "expert"]
 const PROBES := ["early", "tagged", "unmarked", "share", "curtains", "quiet"]
 const HEADER := "profile,room,n,d30_pct,d40_pct,mean40_all,p10_finish,p50_finish,p90_finish,mean_day,hp_out,calm_out,avg_caught,avg_cutoffs,avg_ac_nights,avg_wet_nights,avg_dirty_nights,avg_critical_nights,avg_pay,avg_fan_day,avg_robot_day,avg_money,avg_favors,mean30_all,full_nights_pct"
@@ -104,6 +104,7 @@ func batch(room: int) -> Array:
 		seed(base)
 		s = Lease.new()
 		s.move_in(room)
+		s.stories.seed_id = base
 		while s.ending == "":
 			var today: int = s.day
 			seed(base + today * 3)
@@ -190,7 +191,7 @@ func play_day():
 		return
 	# Include searching, walking between floors and waiting out a glance.
 	# These are assumptions about play pace, separate from chore costs.
-	var seconds := 90 if profile in ["casual", "curtains"] else 55 if profile == "regular" else 38
+	var seconds := 90 if profile in ["casual", "curtains", "social"] else 55 if profile == "regular" else 38
 	s.tick(seconds * Lease.CLOCK_RATE)
 	if profile in ["routine", "rush", "stall"]:
 		if profile == "stall":
@@ -204,7 +205,7 @@ func play_day():
 			if s.room == 4:
 				s.act("off")
 		return
-	var casual := profile in ["casual", "curtains"]
+	var casual := profile in ["casual", "curtains", "social"]
 	var fan_only := profile == "fan"
 	var skilled := not casual and (profile == "planner" or profile in VARIANTS or profile in PROBES)
 	var basement: bool = s.room == 4
@@ -255,6 +256,15 @@ func play_day():
 			s.act("perfect" if absf(sin(timing * 3.2)) <= s.tolerance() else "plunge")
 	if s.dirt >= (37 if skilled else 45):
 		s.act("clean")
+	if profile == "social":
+		for item in ["receipt", "give_back", "photo", "tape"]:
+			s.act(item)
+		s.act("join_event")
+		if s.day % 3 == 1:
+			s.act("answer_a", s.stories.lounge(s))
+		s.act("portrait")
+		if s.hp <= 72 or s.calm <= 70:
+			s.act("order")
 	var safe: bool = skilled or fan_only or (not casual and pack < 0.65)
 	if s.day == 40:
 		s.act("meal")

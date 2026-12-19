@@ -46,7 +46,7 @@ On both platforms, only `build` needs export templates. If missing, the script d
 
 ## Controls and saves
 
-Draw a key or choose a room. You get home at 16:00, or 18:00 after covering a shift. Five real seconds equal ten in-game minutes. Time passes while walking, waiting, reaching for the thermostat and aiming the plunger. The map, chat, menus, fridge puzzle and story scenes pause the clock. Buttons show extra chore time. After a chore, check how much time passed and whether the AC or carpet changed. Tasks that would run past midnight are disabled. Click one to see why.
+Draw a key or choose a room. You get home at 16:00, or 18:00 after covering a shift. One real second advances one game minute. A full evening gives you eight minutes to explore if you skip chores. Time passes while walking, waiting, reaching for the thermostat and aiming the plunger. The map, chat, menus, fridge puzzle and story scenes pause the clock. Buttons show extra chore time. After a chore, check how much time passed and whether the AC or carpet changed. Tasks that would run past midnight are disabled. Click one to see why.
 
 Press E by your bed or an invited sleeping mat to turn in early. Midnight ends the evening automatically, with a conversation on the first night. Actions, pausing and every 15 game minutes trigger a save. Continuing returns you to your bedroom. Old saves convert remaining slots into evening time. Confirming a new room replaces your current lease.
 
@@ -63,9 +63,15 @@ Press E by your bed or an invited sleeping mat to turn in early. Midnight ends t
 | Tab or M | Toggle the house map |
 | Q / E, left / right arrows or wheel on the map | Preview floors. You can also click floor tabs |
 | H on the map | Toggle labels |
-| P, B, Esc | House chat, shop, back or pause |
+| P, B, Esc | Phone (chat, journal and delivery), shop, back or pause |
 | Arrows, R, Space at the fridge | Move, rotate and confirm your container |
 | Number keys or mouse | Select a menu option |
+
+## Get to know the housemates
+
+On your first night, ask the roommate in the lounge for news. Tomorrow they might be in their room. Face the door and press E to knock and pick up where you left off. Say hello as often as you like. One heart-to-heart per night costs 30 game minutes once you choose a reply.
+
+Look beside the fruit bowl in the kitchen. Press E on a glint to inspect a find, then P to check the house journal. Save the number on the receipt to order $12 beef noodles on a busy night. If you join a one-night invitation in chat, check back tomorrow for the follow-up.
 
 ## Life in the house
 
@@ -109,6 +115,7 @@ The game uses the Compatibility renderer. [main.tscn](main.tscn) builds the hous
 | --- | --- |
 | [scripts/main.gd](scripts/main.gd) | Movement, line of sight, warnings, interaction, menus and saving |
 | [scripts/lease.gd](scripts/lease.gd) | Events, action rules, overnight settlement and save fields |
+| [scripts/house_stories.gd](scripts/house_stories.gd) and [conversations.gd](scripts/conversations.gd) | Roommate memories, branching conversations, one-night invitations and keepsakes |
 | [scripts/world/](scripts/world/) | Rooms and furniture, three clocks, Auntie’s routine, tenant models and door access |
 | [scripts/map/](scripts/map/) | `floor_plan.gd` caches geometry, `furniture.gd` draws furnishings and `map_view.gd` overlays live state |
 | [scripts/ui/](scripts/ui/) | `hud.gd` draws the bilingual interface. `stickers.gd` provides vector icons |

@@ -327,7 +327,10 @@ func run():
 	game.show_screen("ac")
 	mouse(true)
 	game._process(2.15)
-	check(game.state.ac and is_equal_approx(game.state.minute, Lease.START + 4.3), "hold to switch on")
+	check(
+		game.state.ac and is_equal_approx(game.state.minute, Lease.START + 2.15 * Lease.CLOCK_RATE),
+		"hold to switch on"
+	)
 	game.show_screen("guide")
 	await shot("guide")
 	game.state.day = 37
@@ -436,6 +439,8 @@ func run():
 	await shot("end_ui")
 	await check_household()
 	await check_continuity()
+	await check_stories()
+	await check_invitations()
 	game.queue_free()
 	await create_timer(0.55).timeout
 	print("Scene checks finished: ", failures, " failures")
@@ -447,7 +452,7 @@ func check_household():
 	var s = game.state
 	var h = game.house
 	var c = h.clocks
-	game._process(5.0)
+	game._process(10.0)
 	check(s.clock_text() == "16:10" and c.displayed == 970, "natural time and basement clock")
 	for hand in c.minutes:
 		check(is_equal_approx(sin(hand.rotation.z), sin(-TAU / 6)), "analog dial")
@@ -457,14 +462,14 @@ func check_household():
 	await shot("pendulum")
 	await pose(Vector3(1.76, -3.4, -2.86), Vector3(1.76, -1.2, -5.77))
 	await shot("digital")
-	game._process(25.0)
+	game._process(50.0)
 	check(h.routine.activity == "kitchen" and h.routine.route.is_empty() == false, "hourly activity")
 	for i in 4:
 		game._process(0.86)
 	await pose(Vector3(-1.15, 0, 4.34), Vector3(-3.18, 1.26, 2))
 	check(h.routine.prep.visible and game.sound.last_action == "kitchen", "movement and kitchen foley")
 	await shot("kitchen")
-	game._process(30.0)
+	game._process(60.0)
 	for i in 5:
 		game._process(1.0)
 	check(h.routine.activity == "sweep", "sweeping")
@@ -472,7 +477,7 @@ func check_household():
 	check(h.routine.broom.visible and game.sound.last_action == "sweep", "broom and foley")
 	await shot("sweep")
 	s.minute = 1439.0
-	game._process(0.55)
+	game._process(1.05)
 	check(game.screen == "story", "automatic first night")
 	key(KEY_ESCAPE)
 	check(s.day == 2 and s.minute == Lease.START, "midnight settles once")
@@ -483,17 +488,20 @@ func check_household():
 	check(not h.people.is_open(0), "close own door")
 	key(KEY_E)
 	check(h.people.is_open(0), "open own door")
-	await pose(Vector3(0, 0, 6.83), h.targets.door1)
-	check(game.focus == "door1", "closed door target")
+	var at_home := 3 if h.people.common_tenant(s) == 1 else 1
+	var landing := Vector3(0, Lease.LEVELS[at_home] * 3.4, 6.83)
+	var panel: String = "door%d" % at_home
+	await pose(landing, h.targets[panel])
+	check(game.focus == panel, "closed door target")
 	for i in 40:
 		game.player.velocity = Vector3(3, -2.5, 0)
 		game.player.move_and_slide()
 	check(game.player.position.x < 1.7, "closed panel blocks capsule")
-	await pose(Vector3(0, 0, 6.83), h.targets.door1)
+	await pose(landing, h.targets[panel])
 	key(KEY_E)
-	check(game.screen == "knock" and not s.can_enter(1), "private room")
+	check(game.screen == "knock" and not s.can_enter(at_home), "private room")
 	game._process(0.5)
-	check(h.people.residents[1].eyes[0].scale.y < 0.1, "blink preserves eye proportions")
+	check(h.people.residents[at_home].eyes[0].scale.y < 0.1, "blink preserves eye proportions")
 	await shot("knock")
 	key(KEY_ESCAPE)
 	s.day = s.fan_day()
@@ -658,3 +666,154 @@ func check_continuity():
 		to_pair.y = 0
 		check((-fan.global_basis.z).dot(to_bed.normalized()) > 0.995, "fan aimed towards bed")
 		check((-shared.global_basis.z).dot(to_pair.normalized()) > 0.995, "shared fan aimed between beds")
+
+
+func check_stories():
+	game.start_game(false, 0)
+	var s = game.state
+	var h = game.house
+	var book = s.stories
+	s.minute = 1019.6
+	game.commit()
+	var tenant: int = h.people.common_tenant(s)
+	var person = h.people.residents[tenant]
+	var origin: Vector3 = person.position
+	await pose(Vector3(6.54, 0, 0.59), origin + Vector3.UP * 1.4)
+	var frozen: float = s.minute
+	check(game.focus == "neighbor", "look directly at roommate")
+	key(KEY_E)
+	game._process(0.55)
+	await shot("neighbor")
+	key(KEY_1)
+	await shot("deep")
+	check(s.minute == frozen and game.screen == "deep", "conversation pauses the clock")
+	key(KEY_2)
+	game._process(1.1)
+	await shot("reply")
+	key(KEY_1)
+	game._process(38.0)
+	check(
+		(
+			person.position == origin
+			and person.visible
+			and h.people.common_tenant(s) == tenant
+			and s.hour() == 18
+		),
+		"no despawn after talking and another hour"
+	)
+	await shot("still_here")
+	s.next_day()
+	game.start_evening()
+	game.commit()
+	var y: float = Lease.LEVELS[tenant] * h.H
+	await pose(Vector3(0, y, 6.83), h.targets["door%d" % tenant])
+	key(KEY_E)
+	game._process(0.5)
+	check(game.screen == "knock", "same friend can be found at home tomorrow")
+	game.select("deep")
+	check(game.speaker == tenant and game.house.people.answering == tenant, "keep conversation at door")
+	await shot("callback")
+	key(KEY_ESCAPE)
+	check(h.people.answering == -1 and not h.people.is_open(tenant), "door closes on goodbye")
+	s.day = 10
+	game.commit()
+	var spots := {
+		"receipt": Vector3(-3.05, 0, 0.84),
+		"photo": Vector3(2.49, 3.4, -1.0),
+		"tape": Vector3(4.49, -3.4, 4.0)
+	}
+	for item in spots:
+		await pose(spots[item], h.targets[item])
+		check(game.focus == item, "target " + item)
+		await shot("spot_" + item)
+		key(KEY_E)
+		await shot("find_" + item)
+		check(not h.targets.has(item) and not h.keepsakes.props[item].visible, "remove " + item)
+		key(KEY_ESCAPE)
+	key(KEY_P)
+	await shot("phone_food")
+	game.select("delivery")
+	await shot("delivery")
+	key(KEY_1)
+	check("meal" in s.used and s.money == 8, "order from saved number")
+	for bench in [false, true]:
+		while (book.roll("bench") % 2 == 0) != bench:
+			book.seed_id += 1
+		game.commit()
+		var seat := Vector3(8.52, 0, -3.82) if bench else Vector3(2.7, 0, -3.04)
+		await pose(seat, h.targets.badge)
+		check(game.focus == "badge", "badge on either seat")
+		await shot("bench_badge" if bench else "sofa_badge")
+		key(KEY_E)
+		await shot("badge")
+		key(KEY_2)
+		await shot("confirm_theft")
+		key(KEY_1)
+		check(game.screen == "badge" and s.ending == "", "cancel theft")
+		if bench:
+			var fork: Dictionary = s.snapshot()
+			await shot("reconsider")
+			key(KEY_2)
+			await shot("theft")
+			key(KEY_2)
+			check(game.screen == "ending" and s.ending == Lease.Stories.ARREST, "theft ending")
+			game.start_game(true)
+			await shot("arrest")
+			s = game.state
+			check(game.screen == "ending" and s.restore(fork), "arrested on reload")
+			game.commit()
+			game.focus = "badge"
+			game.interact()
+			await shot("return_badge")
+			key(KEY_1)
+		else:
+			key(KEY_ESCAPE)
+	check(not h.targets.has("badge") and s.stories.found.size() == 4, "badge returned")
+	check(s.act("answer_a", 4), "second distinct conversation")
+	game.show_screen("journal")
+	await shot("journal")
+	key(KEY_5)
+	await shot("album")
+	check(
+		s.stories.portrait_day == 10 and h.keepsakes.portrait.visible and not s.available("portrait"),
+		"group snapshot unlock"
+	)
+	game.start_game(true)
+	await pose(Vector3(8.55, 0, -0.77), h.targets.portrait)
+	check(game.focus == "portrait", "group snapshot saved on the table")
+	key(KEY_E)
+	check(game.screen == "album", "reopen snapshot")
+	s = game.state
+	s.day = 40
+	for i in range(1, 5):
+		s.stories.answers[i] = [0, 1, i % 2, 0]
+	game.finish_sleep()
+	check(game.screen == "ending", "regular ending after the group photo")
+	await shot("farewell")
+
+
+func check_invitations():
+	game.start_game(false, 0)
+	var s = game.state
+	var count := 0
+	for day in range(2, 38):
+		s.day = day
+		s.used.clear()
+		var index: int = s.stories.event_index(day)
+		if index < 0:
+			continue
+		count += 1
+		game.commit()
+		key(KEY_P)
+		await shot("invite_chat%d" % index)
+		var option: int = game.hud.options.find_custom(func(op): return op[1] == "invite")
+		check(option >= 0, "invitation on phone")
+		game.hud.choose(option)
+		await shot("invite%d" % index)
+		key(KEY_1)
+		check(game.screen == "play" and not s.available("join_event"), "invitation played")
+		s.next_day()
+		game.start_evening()
+		game.commit()
+		await shot("news%d" % index)
+	check(count == 6, "full season of invitations")

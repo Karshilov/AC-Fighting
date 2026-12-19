@@ -11,6 +11,8 @@ var origins: Array[Vector3] = []
 var travel := [0.0, 0.0, 0.0, 0.0, 0.0]
 var answering := -1
 var visitor := -1
+var talking := -1
+var listener := Vector3.ZERO
 var mattress: Node3D
 var loan_fan: Node3D
 var blades: Node3D
@@ -50,6 +52,7 @@ func build(h):
 func reset_doors(state):
 	answering = -1
 	visitor = -1
+	talking = -1
 	for i in 5:
 		travel[i] = OPEN if i == state.room else 0.0
 		doors[i].position = origins[i] + Vector3.BACK * travel[i]
@@ -122,6 +125,7 @@ func sync(h, state):
 func arrange(state, t: float):
 	if loan_fan.visible:
 		blades.rotation.z = t * 10.0
+	var neighbor := common_tenant(state)
 	# A tenant always has exactly one role, including during a favor.
 	for i in 5:
 		var person = residents[i]
@@ -143,26 +147,31 @@ func arrange(state, t: float):
 		elif i == 4 and state.agreed:
 			person.position = Vector3(1.68, 0, -3.54)
 			person.rotation.y = 0.98
-		elif i == common_tenant(state):
+		elif i == neighbor:
 			person.position = Vector3(6.68, 0, -1.04)
 			person.rotation.y = 0.45 + 0.28 * sin(t * 0.8)
 			wave = smoothstep(0.55, 0.96, sin(t * 1.4))
 		else:
 			person.position = origins[i] + Vector3(2.98 * side, 0, 2.29)
 			person.rotation.y = PI + 0.47 * sin(t * 0.68 + i)
+		if i == talking:
+			var offset: Vector3 = listener - person.position
+			person.rotation.y = atan2(offset.x, offset.z)
+			wave = 0.18 + 0.14 * sin(t * 2.8)
 		person.pose(t, 0.0, wave)
+		if i == talking:
+			person.head.rotation.x = sin(t * 4.4) * 0.06
+		else:
+			person.head.rotation.x = 0.0
 
 
 func common_tenant(state) -> int:
-	var index: int = (state.day + state.hour()) % 4
-	if index == state.room or index == state.fan_host() or index == helper_id:
-		return -1
-	return index
+	return state.stories.lounge(state)
 
 
 func cover(state, t: float, kitchen: bool) -> Vector3:
 	visitor = (state.room + 1) % 4
-	if visitor == helper_id:
+	while visitor in [state.room, helper_id, common_tenant(state)]:
 		visitor = (visitor + 1) % 4
 	var person = residents[visitor]
 	person.visible = true

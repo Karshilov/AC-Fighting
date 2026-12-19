@@ -22,6 +22,8 @@ func _initialize():
 	test_breakfast()
 	test_calendar()
 	test_consistency()
+	test_stories()
+	test_invitations()
 	var a := Lease.new()
 	var early := a.warning()
 	var tolerance := a.tolerance()
@@ -93,7 +95,7 @@ func _initialize():
 func test_clock_and_visits():
 	var s := Lease.new()
 	check(s.clock_text() == "16:00" and s.activity() == "yoga", "move-in time")
-	s.tick(5.0 * Lease.CLOCK_RATE)
+	s.tick(10.0 * Lease.CLOCK_RATE)
 	check(s.clock_text() == "16:10", "real time conversion")
 	s.tick(50)
 	check(s.activity() == "kitchen" and s.act("meal") and s.activity() == "sweep", "daily routine")
@@ -579,3 +581,137 @@ func test_consistency():
 	var data := s.snapshot()
 	data.drying_minutes = 999.0
 	check(not s.restore(data), "reject impossible drying progress")
+
+
+func test_stories():
+	var outcomes := {}
+	for room in 5:
+		for rollout in 12:
+			var s := Lease.new()
+			s.move_in(room)
+			s.stories.seed_id = rollout
+			var owner := s.stories.owner(s)
+			var tenant := s.stories.lounge(s)
+			check(owner != room and tenant not in [room, s.fan_host(), 4], "roommate assignments")
+			check(not s.act("answer_a", room) and not s.act("answer_a"), "no invisible speaker")
+			s.minute = 1019.5
+			var copy := Lease.new()
+			check(copy.restore(s.snapshot()), "conversation seed saved")
+			var id: String = Lease.Stories.TALK[rollout % 2]
+			check(s.act(id, tenant) and copy.act(id, tenant) and copy.favors == s.favors, "stable chance")
+			check(s.minute == 1049.5 and s.stories.lounge(s) == tenant and s.calm == 80, "talk across hour")
+			outcomes[s.favors] = true
+			check(not s.act("answer_b", owner), "one meaningful talk per night")
+			s.next_day()
+			var first: Dictionary = Lease.Stories.Dialogue.CHAPTERS[tenant][0]
+			check(s.stories.callback(tenant) == first.followup[rollout % 2], "remember selected answer")
+			check(s.act("answer_a", tenant) and s.stories.friends() == 1, "count unique friends")
+			s.next_day()
+			check(
+				s.act("answer_b", tenant) and s.stories.farewell(tenant) == Lease.Stories.NOTES[tenant][1],
+				"personal farewell"
+			)
+			s.next_day()
+			check(s.act("answer_a", tenant) and s.stories.callback(tenant) == "", "replayable stories")
+	check(outcomes.has(1) and outcomes.has(2) and outcomes.size() == 2, "favor can hit or miss")
+	var lease := Lease.new()
+	check(not lease.act("order") and not lease.act("steal") and not lease.act("photo"), "gate finds")
+	check(lease.act("receipt") and not lease.act("receipt"), "pick up receipt once")
+	lease.money = 11
+	check(not lease.act("order"), "no overdraft for noodles")
+	lease.money = 12
+	lease.minute = 1405.25
+	check(not lease.act("order"), "no delivery after midnight")
+	lease.minute = 1405.0
+	check(
+		(
+			lease.act("order")
+			and lease.minute == 1440
+			and lease.money == 0
+			and lease.hp == 98
+			and lease.calm == 96
+		),
+		"delivery result"
+	)
+	lease.next_day()
+	lease.money = 40
+	check(
+		lease.act("order") and not lease.act("meal") and not lease.act("order") and not lease.stock,
+		"dinner exclusivity"
+	)
+	lease.next_day()
+	check(lease.act("packed") and not lease.act("order"), "can't double up after packing")
+	lease.day = 40
+	check(
+		lease.act("tape") and lease.act("photo") and not lease.act("portrait"), "finds alone are not enough"
+	)
+	var fresh := Lease.new()
+	var save := lease.snapshot()
+	check(fresh.restore(save) and fresh.stories.owner(fresh) == lease.stories.owner(lease), "stable owner")
+	check(
+		(
+			lease.act("give_back")
+			and lease.favors == 3
+			and not lease.act("give_back")
+			and not lease.act("steal")
+		),
+		"return badge exactly once"
+	)
+	check(fresh.act("steal") and fresh.ending == Lease.Stories.ARREST, "secret finale on last day")
+	fresh.sleep_night()
+	check(
+		(
+			not fresh.act("give_back")
+			and lease.restore(fresh.snapshot())
+			and lease.ending == Lease.Stories.ARREST
+		),
+		"arrest persists"
+	)
+	save.stories.answers[0].append(2)
+	check(not fresh.restore(save), "reject impossible answer")
+	save.erase("stories")
+	check(fresh.restore(save) and fresh.stories.found.is_empty(), "pre-story save migration")
+
+
+func test_invitations():
+	for i in 12:
+		var s := Lease.new()
+		s.stories.seed_id = i
+		var seen := []
+		for day in range(1, 41):
+			s.day = day
+			s.used.clear()
+			s.minute = Lease.START
+			var index := s.stories.event_index(day)
+			if index < 0:
+				check(not s.available("join_event"), "no invitation off schedule")
+				continue
+			check(index not in seen and (day >= 26 or index < 4), "no duplicate or early ghost event")
+			seen.append(index)
+			check(
+				s.act("join_event") and not s.act("join_event") and s.minute == Lease.START + 25, "one visit"
+			)
+			var resumed := Lease.new()
+			check(
+				resumed.restore(s.snapshot()) and not resumed.available("join_event"),
+				"pending invitation saved"
+			)
+			resumed.next_day()
+			check(resumed.message == Lease.Stories.INVITES[index].followup, "tomorrow's follow-up")
+			var control := Lease.new()
+			control.restore(s.snapshot())
+			control.used.clear()
+			control.next_day()
+			check(control.message != resumed.message, "unanswered invitation expires")
+			match index:
+				0:
+					check(resumed.hp == control.hp + 3, "pickles")
+				1:
+					check(resumed.money == control.money + 5, "lamp sale")
+				2:
+					check(resumed.calm == control.calm + 4, "cat purr")
+				3, 5:
+					check(resumed.favors == control.favors + 1, "neighbor favor")
+				4:
+					check(resumed.dirt == control.dirt - 15, "clean kitchen")
+		check(seen.size() == 6, "six different invitations")
